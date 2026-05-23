@@ -119,4 +119,4 @@ When generating a real master plan from this template:
 
 The previous design crammed `database-architecture.md` and `techstack.md` rationale into the scaffold phase, alongside 4 other docs. That overloaded one agent with 6 design surfaces.
 
-Now: scaffold writes lighter docs (site-map, functional-spec, environments, master-plan) AND seeds Phase 1 with explicit tasks for the heavy docs. Each heavy doc gets its own dedicated agent during plan execution — fresh context, focused thinking, full lifecycle (worktree, simplify, PR). Schema design is feature work; treating it that way produces better schemas.
+Now: scaffold writes lighter docs (site-map, functional-spec, environments, master-plan) AND seeds Phase 1 with explicit tasks for the heavy docs. Each heavy doc gets its own dedicated agent during plan execution — fresh context, focused thinking, full lifecycle (worktree, code-review, PR). Schema design is feature work; treating it that way produces better schemas.

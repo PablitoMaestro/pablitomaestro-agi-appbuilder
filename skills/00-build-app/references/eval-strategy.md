@@ -27,7 +27,7 @@ The 5 NEW sub-skills (`01-discover-idea`, `03-scaffold-ai-canon`, `04-bootstrap-
 
 **`06-plan-reviewer`** — input: a sample plan with mixed-quality `[x]` tasks. Verify:
 1. `[x]` stays `[x]` in all cases (review never downgrades).
-2. `simplify` skill ran on every task (`simplify_ran: yes` in every report).
+2. `code-review` skill ran on every task (`code_review_ran: yes` in every report).
 3. Verdict distribution is sane (not 100% `improved` — would mean reviewers are rewriting).
 
 **`07-smoke-test-app`** — input: a known-good repo + a known-broken repo. Verify:

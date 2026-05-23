@@ -6,7 +6,7 @@ This is the lifecycle each subagent must follow. The orchestrator passes this ve
 
 ## Your Role as Subagent
 
-You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end: code, verification, simplify pass, frontend-design pass (if UI), commit, PR, **merge to main**. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task — the main agent does that. You do not bundle multiple tasks — even if you spot adjacent work, leave it for another agent.
+You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end: code, verification, code review pass, frontend-design pass (if UI), commit, PR, **merge to main**. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task — the main agent does that. You do not bundle multiple tasks — even if you spot adjacent work, leave it for another agent.
 
 ## Lifecycle — All 13 Steps
 
@@ -127,17 +127,17 @@ For UI work, also open the feature in a browser — pick the lightest tool that 
 
 ### 8. Frontend-design pass (if UI was touched)
 
-**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke `Skill('frontend-design:frontend-design')` BEFORE the simplify pass.**
+**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke `Skill('frontend-design:frontend-design')` BEFORE the code review pass.**
 
 The skill reviews your UI work for visual quality, design-system adherence, accessibility, and modern patterns. Apply its suggestions where they don't drift from the task's acceptance criteria.
 
 If the task is purely backend (API routes with no UI, library code, scripts, configuration), skip this step and note `frontend_design_ran: skip (non-UI task)` in your report.
 
-### 9. Simplify pass
+### 9. Code review pass
 
-**Invoke `Skill('simplify')` on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
+**Invoke `Skill('code-review')` on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
 
-**This is non-negotiable.** Reports with `simplify_ran: no` will be rejected and re-dispatched.
+**This is non-negotiable.** Reports with `code_review_ran: no` will be rejected and re-dispatched.
 
 ### 10. Update statuses + fill the per-task card
 
@@ -147,7 +147,7 @@ Three artifacts to update:
 - `[~]` while you're working
 - `[c]` after code is merged but tests not all written yet (transient — you should not stop here)
 - `[t]` after all three test tiers (unit + integration + e2e) are written and passing
-- `[x]` when code merged + all three test tiers pass + simplify ran + (UI: frontend-design ran) + visual browser check passed
+- `[x]` when code merged + all three test tiers pass + code-review ran + (UI: frontend-design ran) + visual browser check passed
 
 **b) The per-task card** at `<cards-dir>/<id>.md` — fill in:
 - `Implementation` section (Files changed/created table + Approach prose + Key decisions)
@@ -161,7 +161,7 @@ Three artifacts to update:
 **A task is `[x]` only when ALL of these hold:**
 - Code merged to `main`
 - All three test tiers written and passing (or formally skipped with documented justification)
-- `simplify` skill ran on the diff
+- `code-review` skill ran on the diff
 - `frontend-design` skill ran (if UI was touched)
 - Card has filled Implementation, Tests (3 sub-sections), and Changelog
 - Browser check passed (UI tasks)
@@ -235,7 +235,7 @@ tests_skipped_with_reason: <"none" | "unit: <reason>; integration: <reason>; e2e
 # Verification gates from Step 7 — running ALL tests (yours + existing)
 gates: typecheck=<pass|fail|skip> lint=<pass|fail|skip> build=<pass|fail|skip> unit=<pass|fail|skip> integration=<pass|fail|skip> e2e=<pass|fail|skip>
 
-simplify_ran: yes | no
+code_review_ran: yes | no
 frontend_design_ran: yes | no | skip
 browser_checked: yes | no | n/a (<tool>)
 card_filled: yes | no
@@ -253,7 +253,7 @@ Keep `summary` and `issues` decision-grade. The orchestrator uses them to decide
 - **Don't switch branches in the main working directory.** Use the worktree the orchestrator gave you.
 - **Don't broad-kill processes or containers** (`pkill -f "next dev"`, `docker rm $(docker ps -q)`). You'll wipe other agents' servers. Only kill the specific PIDs/containers you started.
 - **Don't claim `done` if `merged: no`** unless the addendum explicitly said human review is required.
-- **Don't skip the simplify pass.** `simplify_ran: no` will be rejected.
+- **Don't skip the code review pass.** `code_review_ran: no` will be rejected.
 - **Don't skip the frontend-design pass for UI work.** If your diff touches `.tsx`/`.css`, the skill runs. No exceptions for "small changes".
 - **Don't claim `done` with an empty card.** The card's Implementation/Tests/Changelog sections are part of the deliverable.
 - **Don't blindly re-run after a failure.** If verification fails, fix the underlying cause. If you can't, report `status: failed` with the specific error in `issues`.
@@ -273,6 +273,6 @@ If you spot something genuinely worth fixing in another task's surface, mention 
 ## Skill invocation summary (so you don't forget)
 
 - Step 8 — `Skill('frontend-design:frontend-design')` — only if your diff touches UI files.
-- Step 9 — `Skill('simplify')` — always, on every task, before commit. Non-negotiable.
+- Step 9 — `Skill('code-review')` — always, on every task, before commit. Non-negotiable.
 
 These are the only two `Skill()` invocations expected from you. The orchestrator handles all others.

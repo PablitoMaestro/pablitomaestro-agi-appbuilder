@@ -15,7 +15,7 @@ Seven composable skills, each individually invocable:
 | 2 | `02-design-create-n-htmls` | N parallel HTML design explorations under `docs/design-ideas/` |
 | 3 | `03-scaffold-ai-canon` | `.ai/` planning docs + expanded master-plan with Waves table + per-task cards |
 | 4 | `04-bootstrap-env` | Local dev stack boots green; `.env.local` populated; runbook seeded |
-| 5 | `05-plan-executor` | Per-task subagent dispatch, worktrees, 3-tier tests, simplify pass, PR-merge-to-main |
+| 5 | `05-plan-executor` | Per-task subagent dispatch, worktrees, 3-tier tests, code review pass, PR-merge-to-main |
 | 6 | `06-plan-reviewer` | Per-`[x]`-task audit subagents, coverage check, surgical fixes |
 | 7 | `07-smoke-test-app` | 4 narrow gates: dev boots, hydrates, auth round-trips, golden CRUD round-trips |
 
@@ -29,7 +29,7 @@ Every skill in the pipeline obeys these — restated in each skill's `SKILL.md`:
 2. **Test-coverage contract** (Phase 5 + 6). Every code-shipping task delivers three test tiers: unit + integration + e2e. Skip only via whitelisted reason (`pure-config-no-logic`, `pure-presentation-no-boundaries`, `no-user-visible-surface`, `docs-only-task`).
 3. **Worktree + PR contract.** Every parallel agent OR every code-touching task in master-plan phases 1+ runs in its own `git worktree` and merges its own PR to `main`.
 4. **Granularity contract.** One master-plan task = one agent dispatch. Bundling tasks is forbidden.
-5. **Required skill invocations inside subagents.** `simplify` (mandatory on every diff before commit) + `frontend-design:frontend-design` (only if diff touches `.tsx`/`.jsx`/`.css`/`.scss`/`.html`).
+5. **Required skill invocations inside subagents.** `code-review` (mandatory on every diff before commit) + `frontend-design:frontend-design` (only if diff touches `.tsx`/`.jsx`/`.css`/`.scss`/`.html`).
 
 ## Cross-tool support
 
@@ -99,7 +99,7 @@ The skill text uses **bare names** (`Skill('01-discover-idea')`) when one skill 
 1. **Plugin-installed mode (Claude Code marketplace install)** — within the same plugin's context, sibling skills resolve by their bare name. Cross-plugin references to the same skill name are disambiguated by namespace (`/autonomous-appbuilder:01-discover-idea`), but intra-plugin invocation does not require the prefix.
 2. **Dev mode (clone + symlink)** — skills are loaded as standalone (no plugin namespace), so bare names are the only form that exists.
 
-External skills our pipeline depends on (e.g., `simplify`, `frontend-design:frontend-design`) are referenced with their full namespace because they live in different plugins.
+External skills our pipeline depends on (e.g., `code-review`, `frontend-design:frontend-design`) are referenced with their full namespace because they live in different plugins.
 
 When a user invokes the orchestrator from a Claude Code chat, they use the namespaced form `/autonomous-appbuilder:00-build-app`. Once the orchestrator runs, all internal `Skill('XX')` calls resolve within this plugin's context.
 

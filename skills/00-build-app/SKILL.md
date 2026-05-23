@@ -396,8 +396,8 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 ## Recovery log
 
 ```
-14:52 ⚠ task 4.2 report rejected         · simplify_ran=no
-14:52 → re-dispatched 4.2                · explicit "Skill('simplify') is mandatory"
+14:52 ⚠ task 4.2 report rejected         · code_review_ran=no
+14:52 → re-dispatched 4.2                · explicit "Skill('code-review') is mandatory"
 14:55 ← merged PR #29
 ```
 
@@ -411,7 +411,7 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 | Subagents dispatched | 38 |
 | PRs merged to main | 27 |
 | Tasks shipped (`[x]`) | 27 |
-| Recoveries | 1 (re-dispatch on missing simplify) |
+| Recoveries | 1 (re-dispatch on missing code-review) |
 | Total duration | 56 min |
 ```
 

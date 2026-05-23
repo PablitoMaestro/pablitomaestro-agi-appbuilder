@@ -13,7 +13,7 @@ The seven skills in this directory compose into the `/00-build-app` orchestrator
 | 2 | [`02-design-create-n-htmls`](./02-design-create-n-htmls/SKILL.md) | N parallel HTML design explorations under `docs/design-ideas/` | `00-build-app` Phase 2 |
 | 3 | [`03-scaffold-ai-canon`](./03-scaffold-ai-canon/SKILL.md) | Light `.ai/` docs + EXPANDED master-plan with Waves table + per-task cards (auto-chained dispatch) | `00-build-app` Phase 3 |
 | 4 | [`04-bootstrap-env`](./04-bootstrap-env/SKILL.md) | Local dev stack boots green; `.env.local` populated; runbook seeded | `00-build-app` Phase 4 |
-| 5 | [`05-plan-executor`](./05-plan-executor/SKILL.md) | Per-task subagent dispatch, worktrees, 3-tier tests, simplify pass, PR-merge-to-main | `00-build-app` Phase 5 |
+| 5 | [`05-plan-executor`](./05-plan-executor/SKILL.md) | Per-task subagent dispatch, worktrees, 3-tier tests, code review pass, PR-merge-to-main | `00-build-app` Phase 5 |
 | 6 | [`06-plan-reviewer`](./06-plan-reviewer/SKILL.md) | Per-`[x]`-task audit subagents, coverage check, surgical fixes | `00-build-app` Phase 6 (opt-in) |
 | 7 | [`07-smoke-test-app`](./07-smoke-test-app/SKILL.md) | 4 narrow gates: dev boots, hydrates, auth round-trips, golden CRUD round-trips | `00-build-app` Phase 7 |
 
@@ -41,7 +41,7 @@ These rules apply to every skill in the pipeline. Each skill restates the parts 
 
 Every implementing or reviewing subagent MUST invoke:
 
-- `Skill('simplify')` on its diff, before commit. Non-negotiable.
+- `Skill('code-review')` on its diff, before commit. Non-negotiable.
 - `Skill('frontend-design:frontend-design')` if its diff touches `.tsx`/`.jsx`/`.css`/`.scss`/`.html` files.
 
 These are the only two `Skill()` calls expected from subagents; the orchestrator handles all phase-level skill routing.

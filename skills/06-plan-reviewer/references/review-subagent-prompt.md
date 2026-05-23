@@ -67,9 +67,9 @@ If a tier is missing without a whitelisted skip reason, **report `verdict: issue
 
 #### b. DRY / over-engineering — MANDATORY
 
-**Invoke `Skill('simplify')` on the task's diff.** Apply its findings within the surgical budget (Step 6).
+**Invoke `Skill('code-review')` on the task's diff.** Apply its findings within the surgical budget (Step 6).
 
-Manual checks beyond what `simplify` covers:
+Manual checks beyond what `code-review` covers:
 - Grep for likely-duplicated helpers (date formatters, `cn`, factory functions, validators).
 - Note speculative abstractions, dead flags, `any` usage, orphan TODOs.
 
@@ -111,7 +111,7 @@ You may NOT:
 
 ### 7. Post-change verification
 
-Rerun the same gates from step 4. **Re-invoke `Skill('simplify')`** on the new diff if you made changes. Previously-green gates must stay green.
+Rerun the same gates from step 4. **Re-invoke `Skill('code-review')`** on the new diff if you made changes. Previously-green gates must stay green.
 
 If your change broke something and you can't fix it in-scope: **revert your change** and report `failed` with what broke.
 
@@ -126,7 +126,7 @@ In `<cards-dir>/<id>.md`, append a `Review` subsection:
 - Changes: <what you fixed; "none — audit clean" if no changes>
 - Review addition: <only if verdict=extended; what + why + files>
 - Gaps closed: <integration glue added; "none">
-- Skills run: simplify=<yes|no>, frontend-design=<yes|no|skip>
+- Skills run: code-review=<yes|no>, frontend-design=<yes|no|skip>
 - Post-review verdict: <clean / improved / extended / issues_found / blocked / failed>
 ```
 
@@ -182,7 +182,7 @@ files_changed: <count>
 baseline_tests: typecheck=<p|f|s> lint=<p|f|s> build=<p|f|s> test=<p|f|s> e2e=<p|f|s>
 post_tests:     typecheck=<p|f|s> lint=<p|f|s> build=<p|f|s> test=<p|f|s> e2e=<p|f|s>
 coverage_gap: <"none" | "unit" | "integration" | "e2e" | "unit+e2e" | …>  # blocking — see Step 5a
-simplify_ran: yes | no
+code_review_ran: yes | no
 frontend_design_ran: yes | no | skip
 browser_checked: yes | no (<tool>)
 dry_issues: <what was duplicated/overengineered + what you did. "none" if clean.>
@@ -209,13 +209,13 @@ next_hint: <optional — issue spotted in an adjacent task>
 
 ## Skill invocation summary
 
-- Step 5a — `Skill('simplify')` — always, on baseline diff. Required.
+- Step 5a — `Skill('code-review')` — always, on baseline diff. Required.
 - Step 5b — `Skill('frontend-design:frontend-design')` — only if original task touched UI files.
-- Step 7 — `Skill('simplify')` — re-invoked after your changes if you made any.
+- Step 7 — `Skill('code-review')` — re-invoked after your changes if you made any.
 
 ## Discipline
 
-- `simplify_ran: no` is incomplete — the orchestrator will reject and re-dispatch.
+- `code_review_ran: no` is incomplete — the orchestrator will reject and re-dispatch.
 - If every cohort returns `improved` or `extended`, you're rewriting, not reviewing. The whole point of a surgical budget is restraint.
 - Less code, not differently-organized code. Moving duplication around doesn't count as a fix.
 - Quality is a floor, not a ceiling: don't regress UX or break subtle behavior in pursuit of DRY. If a clean refactor would damage the feature, escalate via `issues_found` instead.

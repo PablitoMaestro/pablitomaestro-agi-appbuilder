@@ -5,7 +5,7 @@ description: Execute one task or every remaining task from a markdown checklist 
 
 # Plan Executor
 
-> **Invocation contract:** This skill is invoked via `Skill('05-plan-executor')` — typically by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the worktree orchestration, the per-task card lifecycle, the test-coverage contract, and the PR-merge-to-main step. Bypassing it means subagents that don't write tests, don't run `simplify`, don't merge their PRs — i.e., a broken audit trail.
+> **Invocation contract:** This skill is invoked via `Skill('05-plan-executor')` — typically by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the worktree orchestration, the per-task card lifecycle, the test-coverage contract, and the PR-merge-to-main step. Bypassing it means subagents that don't write tests, don't run `code-review`, don't merge their PRs — i.e., a broken audit trail.
 
 Drive a markdown-checklist implementation plan forward in two modes:
 
@@ -65,7 +65,7 @@ If the executor is unsure whether a task needs a worktree: **default to YES**. W
 The lifecycle is hard-wired:
 
 ```
-worktree off main → branch → implement → verify → simplify pass → push → gh pr create → gh pr merge --squash --delete-branch → worktree remove
+worktree off main → branch → implement → verify → code review pass → push → gh pr create → gh pr merge --squash --delete-branch → worktree remove
 ```
 
 If checks fail, the agent fixes them and merges. If the agent cannot merge (genuine block — needs human review per repo policy), it reports `merged: no` with the PR URL and the orchestrator escalates. Branches do not accumulate.
@@ -101,7 +101,7 @@ Reject the report (and re-dispatch the task) when any of these hold:
 | `tests_written.integration` is missing or zero AND no skip reason | Agent shipped boundary code without integration tests | Re-dispatch: "Write integration tests for the boundaries in `<files>`. See subagent-prompt Step 6b." |
 | `tests_written.e2e` is zero AND no skip reason | Agent shipped a user-visible feature without an e2e | Re-dispatch: "Write at least one e2e spec validating the card's Acceptance criteria. See subagent-prompt Step 6c." |
 | `gates.unit`, `gates.integration`, or `gates.e2e` is `fail` | Tests are present but failing | Re-dispatch: "Tests fail — fix the underlying code or test, do not skip the test to ship." |
-| `simplify_ran: no` | Mandatory pass skipped | Re-dispatch with `simplify` reminder |
+| `code_review_ran: no` | Mandatory pass skipped | Re-dispatch with `code-review` reminder |
 | `frontend_design_ran: no` AND task touched UI files | Mandatory UI pass skipped | Re-dispatch with `frontend-design:frontend-design` reminder |
 | `merged: no` AND no documented human-review reason | PR didn't make it to `main` | PR-finisher subagent OR re-dispatch |
 | `card_filled: no` | Implementation/Tests/Changelog sections empty | Re-dispatch: "Fill the card before reporting." |
@@ -143,7 +143,7 @@ If the plan has NO Waves table, you stop and ask `03-scaffold-ai-canon` to add o
 - ❌ Bundle 2+ task IDs into one agent dispatch
 - ❌ Dispatch parallel agents into the same working tree
 - ❌ Mark a task `[c]` or `[x]` if its card lacks Implementation/Tests/Changelog
-- ❌ Skip the simplify pass before commit (every subagent runs `Skill('simplify')` on its diff)
+- ❌ Skip the code review pass before commit (every subagent runs `Skill('code-review')` on its diff)
 - ❌ Skip the frontend-design pass for any task with `.tsx`/`.jsx`/`.css` changes (every UI subagent runs `Skill('frontend-design:frontend-design')` before commit)
 - ❌ Skip PR merge — branches do not accumulate
 - ❌ Broad-kill processes (`pkill`, `docker rm <wildcard>`) — you'll wipe other agents' servers/containers
@@ -264,7 +264,7 @@ Spawn the cohort in a single message with multiple `Agent` tool calls in paralle
 7. Any sequencing constraint ("wait for task 3.4's PR to merge before pushing — your prereq").
 8. The detected project conventions from Step 3 (package manager, verification commands, gitignored env files, dev-server port assignment).
 9. **Required skills the subagent MUST invoke during its lifecycle:**
-   - `Skill('simplify')` — runs on diff before commit. NON-NEGOTIABLE.
+   - `Skill('code-review')` — runs on diff before commit. NON-NEGOTIABLE.
    - `Skill('frontend-design:frontend-design')` — runs after implementation if the task touches `.tsx`/`.jsx`/`.css`/`.scss`. The subagent decides based on its own diff.
 10. Any user override from the original request (e.g. "skip frontend tasks", "dry run — do not commit", "concurrency = 1").
 
@@ -284,7 +284,7 @@ Each subagent ends with a structured `=== SUBAGENT REPORT ===` block (format in 
 
 Apply the **Test-coverage contract** hard checks (see contract section above) plus:
 - `merged: yes` is required for `status: done`.
-- `simplify_ran: yes` is required.
+- `code_review_ran: yes` is required.
 - `frontend_design_ran: yes` is required IF the task touched UI files.
 - `card_filled: yes` is required (Implementation, Tests with 3 sub-sections, Changelog).
 - `tests_written.unit + integration + e2e` totals must be ≥3 (or the corresponding skip reasons present from the whitelist).
@@ -307,7 +307,7 @@ Commit this log directly on the integration branch (no PR — it's a main-agent 
 - **`status: blocked` on a prereq** → launch the prereq first, then retry the blocked task.
 - **`status: failed` on a task bug** → re-dispatch with a pointer to the specific failure. Do not blindly re-run the same prompt.
 - **`status: failed` on a genuinely impossible requirement** → skip with written justification in the task card / plan row. Only after a real attempt.
-- **Compliance failure** (no simplify, no frontend-design, no card fill, no PR merge) → re-dispatch with explicit reminder. Do not paper over it.
+- **Compliance failure** (no code-review, no frontend-design, no card fill, no PR merge) → re-dispatch with explicit reminder. Do not paper over it.
 
 ## Step 9 — Loop wave-by-wave
 
@@ -334,14 +334,14 @@ When the user named exactly one task, skip the orchestration loop and execute it
 1. **Build full context up front, in parallel.** Read in one batch (parallel tool calls): the task card (`<cards-dir>/<id>.md`), the plan file, `CLAUDE.md` / `AGENTS.md`, plus any `.ai/*.md` the task or repo guidelines reference (PRD, design, schema, env strategy, tech stack). Don't read serially.
 2. **Prerequisite handling — warn and ASK, don't auto-block.** If the task lists prereqs that aren't yet `[x]`, surface them to the user and ask whether to proceed anyway. Single-task mode is often used precisely to push past a prereq the user has decided to defer; respect their judgment.
 3. **Worktree decision — explain your call.** Default: new worktree if the task touches source code. Exception: pure documentation/planning tasks (only `.ai/*.md`, `docs/*.md`, README updates) can stay on the current branch. State your reasoning either way before starting work.
-4. **Run the lifecycle.** Follow `references/subagent-prompt.md` steps 2 (bootstrap) → 11 (commit/push/PR/merge/card-fill) yourself. The whole document applies — verification, simplify pass, frontend-design pass (if UI), status updates, card lifecycle, planning-doc upkeep.
+4. **Run the lifecycle.** Follow `references/subagent-prompt.md` steps 2 (bootstrap) → 11 (commit/push/PR/merge/card-fill) yourself. The whole document applies — verification, code review pass, frontend-design pass (if UI), status updates, card lifecycle, planning-doc upkeep.
 5. **No `=== SUBAGENT REPORT ===` block.** That format exists so the orchestrator can parse a returning subagent. In Mode B there's no orchestrator parsing your output — give the user a normal end-of-turn summary instead: what shipped, key decisions, anything they should verify.
 
 The findings log (Step 7) is **orchestration-only**. Don't write to `.ai/agent-logs/findings-*.md` from single-task mode — but DO update the per-task card.
 
 ## DRY — Non-negotiable
 
-- Every subagent runs `Skill('simplify')` on its diff before marking the task done.
+- Every subagent runs `Skill('code-review')` on its diff before marking the task done.
 - Every UI-touching subagent runs `Skill('frontend-design:frontend-design')` after implementation.
 - When dispatching a cohort that touches overlapping files, call it out in each assignment so subagents coordinate via imports rather than copy-paste.
 - If a report shows a subagent created a helper that already exists elsewhere, demand a follow-up dedup before accepting `merged`.
@@ -361,4 +361,4 @@ The user may include overrides with the request. Pass these into every subagent'
 - `"stop after wave 2"` — partial execution.
 - `"dry run"` — subagents follow the lifecycle but stop before commit/push/PR.
 
-If an override conflicts with a hard rule (e.g. "disable simplify pass"), flag it to the user and ask before proceeding.
+If an override conflicts with a hard rule (e.g. "disable code review pass"), flag it to the user and ask before proceeding.
