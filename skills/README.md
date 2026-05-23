@@ -54,25 +54,8 @@ For someone new to this skill set who wants to understand it, not just run it:
 2. `05-plan-executor/SKILL.md` — the longest phase, the most contracts. Granularity / Isolation / Integration / Card-lifecycle / Test-coverage / Wave contracts all live here.
 3. `05-plan-executor/references/subagent-prompt.md` — the 13-step lifecycle every code-shipping subagent follows. This is the contract that makes a task `[x]`.
 4. `03-scaffold-ai-canon/SKILL.md § REQUIRED — Waves table` — the format the executor consumes.
-5. `00-build-app/SKILL.md § Hooks layer` — what `.claude/settings.json` observes and how the audit works.
 
 The other four skills (01, 02, 04, 07) are short and single-purpose; read their `SKILL.md` only when the orchestrator routes through them.
-
-## Hooks layer (`.claude/settings.json`)
-
-Five hooks observe `/00-build-app` runs and write JSONL to `.ai/agent-logs/hooks-<YYYY-MM-DD>.jsonl`:
-
-| Event matcher | What gets logged |
-|---------------|------------------|
-| `PostToolUse / Skill` | Every `Skill('XX')` invocation |
-| `PostToolUse / Write\|Edit` | Only writes to canonical artifacts (`.ai/{PRD,master-plan,functional-spec,site-map,techstack,environments,design,database-architecture}.md` or `apps/web/src/app/**/*.tsx`) |
-| `PostToolUse / Agent` | Every subagent dispatch |
-| `PostToolUse / Bash` | Only `git commit/push/merge/rebase`, `gh pr *`, `gh repo *` |
-| `Stop` | One-line audit summary at end of turn (silent if no activity) |
-
-The `Stop` hook prints `[build-app audit] Skill=N · canon-edits=N · subagents=N · git-ops=N` when there's any activity. Mismatched numbers (e.g., `canon-edits=8 but Skill=0`) signal main-context deviation — the audit is what makes silent shortcuts visible.
-
-**Hook activation caveat:** the settings watcher only watches `.claude/` directories that existed at session start. After first creation of `.claude/settings.json`, open `/hooks` once OR restart the session for hooks to fire.
 
 ## Key conventions
 
@@ -84,9 +67,8 @@ The `Stop` hook prints `[build-app audit] Skill=N · canon-edits=N · subagents=
   - `findings-<date>-<plan-slug>.md` — cohort engineering findings from `05-plan-executor`.
   - `review-findings-<date>.md` — `06-plan-reviewer` audit results.
   - `smoke-<date>.md` — `07-smoke-test-app` evidence.
-  - `hooks-<date>.jsonl` — programmatic observability (every Skill/Agent/canon-edit/git-op tool call). Machine-readable.
 
-  Markdown logs are project history (committed). The JSONL hook log is gitignored — it's a per-session firehose.
+  All five markdown logs are committed as project history.
 
 ## Standalone use
 

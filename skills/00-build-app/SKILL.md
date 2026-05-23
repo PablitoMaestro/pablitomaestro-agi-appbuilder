@@ -114,7 +114,7 @@ mkdir -p .ai/agent-logs
 [ -f .ai/agent-logs/README.md ] || cp .claude/skills/00-build-app/references/agent-logs-readme.md .ai/agent-logs/README.md
 ```
 
-The template at `references/agent-logs-readme.md` explains all six log file types (run-summary, autonomous-decisions, findings, review-findings, smoke, hooks JSONL) with a "start here" pointer. Without it, users opening a fresh project's `.ai/agent-logs/` later see five files and don't know which to read first. This is the only setup step the orchestrator does inline because it's a one-line `cp` and produces no audit risk.
+The template at `references/agent-logs-readme.md` explains all five log file types (run-summary, autonomous-decisions, findings, review-findings, smoke) with a "start here" pointer. Without it, users opening a fresh project's `.ai/agent-logs/` later see those files and don't know which to read first. This is the only setup step the orchestrator does inline because it's a one-line `cp` and produces no audit risk.
 
 ## Step 1 — Detect entry phase from master-plan checkboxes
 
@@ -326,7 +326,6 @@ What gets committed by the main agent (vs by subagents via their PRs):
 The main agent maintains **one human-readable timeline file per run** at `.ai/agent-logs/run-summary-<YYYY-MM-DD-HHMM>.md` (timestamp = run start). This is the play-by-play view a human reader scans top-to-bottom to understand "what happened, in what order, why".
 
 **Distinction from sibling logs:**
-- `hooks-<date>.jsonl` — raw event stream (every tool call). Machine-readable.
 - `autonomous-decisions-<date>.md` — load-bearing decisions with WHY. Sparse, narrative.
 - `findings-<date>-<plan-slug>.md` — per-cohort engineering findings from `05-plan-executor`.
 - **`run-summary-<...>.md` — chronological orchestration log**. ASCII tree of dispatches, returns, decisions, recoveries. The "what I orchestrated, in what order".
@@ -613,26 +612,6 @@ Worktree is **optional / not needed** for:
 The rule: **isolation cost should match the risk of the work**. A cleanup agent that rewrites a malformed `findings-*.md` doesn't need a branch — but a Phase 5 page-builder absolutely does.
 
 When dispatching a non-worktree subagent, tell it explicitly: "You are running in the main working tree. Touch only the file(s) named in this prompt. Do not run `git worktree add`, do not push, do not open a PR. Edit the file, return a one-line summary, exit."
-
-## Hooks layer — programmatic observability (`.claude/settings.json`)
-
-This project ships with `.claude/settings.json` hooks that log every Skill invocation, every canonical-artifact Write/Edit, every subagent dispatch (Agent), and every git/gh operation to `.ai/agent-logs/hooks-<YYYY-MM-DD>.jsonl`. The `Stop` hook prints a one-line audit summary at end of turn (`[build-app audit] Skill=N · canon-edits=N · subagents=N · git-ops=N`) so deviations from the compliance contract surface immediately.
-
-**Hook scope (observability, not blocking):**
-- `PostToolUse / Skill` — every `Skill('XX')` call logged with timestamp + tool_input
-- `PostToolUse / Write|Edit` — only writes to `.ai/{PRD,master-plan,functional-spec,site-map,techstack,environments,design,database-architecture}.md` or `apps/web/src/app/**/*.tsx` are logged (filter inside the hook to avoid noise)
-- `PostToolUse / Agent` — every subagent dispatch logged
-- `PostToolUse / Bash` — only `git commit|push|merge|rebase`, `gh pr *`, `gh repo *` are logged (filter inside)
-- `Stop` — emits `{systemMessage: "[build-app audit] Skill=N · canon-edits=N · subagents=N · git-ops=N"}` if today's log has any activity, otherwise silent
-
-**How the orchestrator uses the log:**
-- Step 6 self-audit can `grep` the log to verify each phase produced its `Skill('XX')` invocation. Missing entry = unaudited phase = restart.
-- Final summary cites the audit numbers as proof of compliance.
-- A user reading the audit message at end of turn sees at a glance whether the run was sane (e.g., "canon-edits=8 but Skill=0" = direct main-context edits = deviation).
-
-**Important caveat:** the settings.json watcher only watches `.claude/` directories that existed at session start. If this is the first time `.claude/settings.json` was created in the current session, the user must open `/hooks` once (reloads config) or restart the session for hooks to fire. After that, hooks fire automatically across all subsequent turns.
-
-The log files match `.ai/agent-logs/hooks-*.jsonl` and are gitignored — they're per-session artifacts, not durable history.
 
 ## Reference files
 

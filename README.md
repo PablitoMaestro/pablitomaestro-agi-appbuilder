@@ -19,7 +19,7 @@ Seven composable skills, each individually invocable:
 | 6 | `06-plan-reviewer` | Per-`[x]`-task audit subagents, coverage check, surgical fixes |
 | 7 | `07-smoke-test-app` | 4 narrow gates: dev boots, hydrates, auth round-trips, golden CRUD round-trips |
 
-Plus two slash commands: `/00-git-push`, `/00-git-merge-PR` and a hooks layer that logs every `Skill` / `Agent` / canonical-doc edit / `git`-op tool call to `.ai/agent-logs/hooks-<date>.jsonl` (Claude Code only — Codex doesn't have hooks yet).
+Plus two slash commands: `/00-git-push`, `/00-git-merge-PR`.
 
 ## Universal contracts (cross-platform)
 

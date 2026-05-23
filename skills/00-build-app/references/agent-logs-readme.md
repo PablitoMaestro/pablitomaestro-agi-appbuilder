@@ -13,7 +13,6 @@ Agent-generated audit trail. Every `/00-build-app` run drops files here. **If yo
 | `findings-<date>-<plan-slug>.md` | Per-cohort engineering findings from `05-plan-executor`. Decision-grade summaries. | One per `05-plan-executor` invocation | Engineer reviewing what shipped per wave |
 | `review-findings-<date>.md` | Per-task review verdicts from `06-plan-reviewer`. | Only if `review=on` or `review=full` | Escalation, post-review triage |
 | `smoke-<date>.md` + `smoke-*.png` | 4-gate smoke test report + screenshots. | Phase 7 (every run) | Pre-launch sanity check |
-| `hooks-<date>.jsonl` | Raw event stream — every Skill / Agent / canon-edit / git-op tool call. | Every run, written by hook layer | Machine. Diagnostics, audit pipeline. **Gitignored.** |
 
 ---
 
@@ -26,7 +25,6 @@ You see `run-summary-2026-05-04-1342.md` and want to know what happened.
 3. **Engineering detail in a cohort?** Open `findings-<date>-<plan-slug>.md` and find the wave block. Cohort findings have task-level summaries.
 4. **Smoke result?** Open `smoke-<date>.md` — 4 gates with pass/fail and links to screenshots.
 5. **Review pass ran?** Open `review-findings-<date>.md` — per-task verdict tables.
-6. **Need machine-grade audit?** Read `hooks-<date>.jsonl` — every tool call timestamped. Use `jq` to filter.
 
 ---
 
@@ -39,7 +37,6 @@ Each file has a different lifecycle, audience, and writer:
 - `findings` is the **engineering layer** — multi-cohort, technical, decision-grade.
 - `smoke` is **evidence** — 4 specific gates, structured, pre-launch artifact.
 - `review-findings` is the **audit layer** — per-task verdicts from a separate phase.
-- `hooks-*.jsonl` is the **firehose** — raw event stream for machine consumption.
 
 If you only ever read one: `run-summary-<...>.md`.
 

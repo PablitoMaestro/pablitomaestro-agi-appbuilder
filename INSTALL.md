@@ -19,8 +19,6 @@ After install, run `/reload-plugins` to pick up the skills. Verify with:
 
 You should see `/autonomous-appbuilder:00-build-app` and the six sub-skills under that namespace.
 
-**Hooks caveat (Claude Code only):** the settings watcher only watches `.claude/` directories that existed at session start. After first install, open `/hooks` once OR restart the session for the hook layer to fire.
-
 ## Path 2 — Codex (manual clone + symlink)
 
 Codex doesn't have a centralized marketplace yet, so install by cloning into `~/.agents/plugins/` and symlinking the skills directory into `~/.agents/skills/`:

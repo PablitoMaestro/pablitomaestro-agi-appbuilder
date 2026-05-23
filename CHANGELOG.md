@@ -8,6 +8,10 @@ All notable changes to this plugin will be documented here. Format follows [Keep
 
 - Marketplace catalog extracted to dedicated repo [`PablitoMaestro/pablitomaestro-agi-marketplace`](https://github.com/PablitoMaestro/pablitomaestro-agi-marketplace). The plugin repo no longer contains `.claude-plugin/marketplace.json`; users now install via `/plugin marketplace add PablitoMaestro/pablitomaestro-agi-marketplace` then `/plugin install autonomous-appbuilder@pablitomaestro-agi-marketplace`.
 
+### Removed
+
+- Hooks layer (`hooks/hooks.json`) and all references to it across `README.md`, `INSTALL.md`, `skills/README.md`, `skills/00-build-app/SKILL.md`, and `skills/00-build-app/references/agent-logs-readme.md`. The orchestrator's Step 6 self-audit verifies compliance against message history + master-plan checkboxes + on-disk task cards, so the `hooks-<date>.jsonl` firehose and `Stop`-hook audit summary were observability-only, not load-bearing. Removing them simplifies install (no `/hooks` reload caveat) and drops a Claude-Code-only feature that didn't work in Codex.
+
 ## [0.1.0] — 2026-05-04
 
 ### Added
