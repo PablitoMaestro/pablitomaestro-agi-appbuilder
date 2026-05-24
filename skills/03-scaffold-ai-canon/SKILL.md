@@ -177,15 +177,39 @@ If the master-plan you generate lacks a Waves table or uses different symbols th
 **Dispatch as its own subagent.** Master-plan expansion is the heaviest single output (50-200 lines + reasoning about waves). Give it fresh context. The subagent's prompt should be ~150 lines: the canonical template + PRD + design + functional-spec, with a clear "EXPAND, don't create" instruction. Returns: completion summary + path. Don't return the full file contents (already on disk).
 
 ### `.ai/master-plan-points/<id>.md`
-One card per task, generated alongside the master plan. Each card has:
-- Task description (verbose form of the plan-row line)
-- Acceptance criteria (testable bullets)
-- Dependencies (other task IDs)
-- Files to touch (best-guess)
-- Test plan (unit / integration / e2e)
-- Status changelog (filled in during execution)
 
-Generate cards for ALL tasks at scaffold time — even if some are placeholder. Empty cards are better than missing cards (subagents can fill them in).
+One card per task, generated alongside the master plan. Each card has an **Acceptance criteria** section with two clearly-labeled layers inside — scaffolder writes the abstract layer at scaffold time; the executor subagent writes the concrete layer at execution time.
+
+Scaffolder writes:
+- **Acceptance criteria → Scaffolder intent block** — 1–2 abstract bullets. What success MEANS. Verbs and outcomes only. No file paths, no APIs, no test specs. (See the discipline rule below.)
+- **Acceptance criteria → Definition of Done block** — leave the header in place with an empty placeholder. The executor subagent fills the bullets before any code.
+- **Files (predicted)** — best-guess paths the executor will touch. May be empty when the task is ambiguous; the orchestrator over-serializes those tasks (no correctness risk).
+- **Dependencies** — derived from the Waves table (`→` arrows) and obvious file overlaps.
+
+Executor subagent fills at execution time (NOT at scaffold):
+- **Acceptance criteria → Definition of Done block** — testable, observable bullets with concrete paths and test specs. Written as the executor's first action, before any code. Must satisfy the Scaffolder intent above it.
+- **Files (actual)**, **Implementation log** — during/end of work.
+
+Reviewer subagent fills in Phase 6:
+- **Review log** — append-only.
+
+Generate cards for ALL tasks at scaffold time — even if minimal. Empty placeholder cards (Scaffolder intent + Dependencies only) are better than missing cards. See `references/canon-templates/task-card-template.md` for the full schema.
+
+### Scaffolder intent is abstract — discipline
+
+Inside the **Acceptance criteria** section, the scaffolder writes the **Scaffolder intent** block in verbs and outcomes only — "user can <X>", "<surface> reflects <Y>". **No file paths, function names, routes, test specs, or library names.** Those are the executor's job to fill in (in the Definition of Done block, in the same section) at execution time with fresh context.
+
+**The two-engineers test:** could two competent engineers satisfy the Scaffolder intent differently and both be correct? If yes → the intent is correctly abstract. If only one implementation could satisfy it, you've leaked implementation into the intent — rewrite it.
+
+Examples:
+
+| ❌ Leaks implementation | ✅ Abstract Scaffolder intent |
+|---|---|
+| "POST /api/users route at apps/web/app/api/users/route.ts calling createUser() from lib/users.ts" | "A new user can create an account by providing email + password, and the system persists them for future login." |
+| "Add `formatDuration()` helper in lib/format.ts; unit tests in lib/format.test.ts" | "Durations across the UI display in a consistent human-readable form." |
+| "Add `cart_items` table with FK to users; migration 0042" | "A logged-in user can add items to a persistent cart that survives session expiry." |
+
+**Why this matters:** the executor has full task context and a fresh window. It writes the Definition of Done — the testable, path-specific bullets — at execution time when it can actually verify what the code wants. Pre-baking those at scaffold time fabricates specifics that drift from what the code wants, then the executor is forced to either adopt the wrong specifics or contradict the card.
 
 ### `.ai/environments.md`
 - Environment matrix (local / staging / prod) with services per env.

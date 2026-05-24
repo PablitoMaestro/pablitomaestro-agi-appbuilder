@@ -96,7 +96,7 @@ Verify universal tools (CLIs + MCP servers + auth) before any phase runs. Catchi
 Universal checks (run now):
 - `node --version` ≥ 20, `pnpm --version` ≥ 10, `git --version` — hard blockers
 - MCP `chrome-devtools-mcp` available — hard blocker (Phase 7 smoke depends on it)
-- `gh --version` + `gh auth status` — hard blocker (every parallel-agent worktree merges via `gh pr merge`)
+- `gh --version` + `gh auth status` — hard blocker (subagents open PRs via `gh pr create`; executor's merge train lands them via `gh pr merge --auto`)
 
 Stack-specific checks (deferred to Phase 4): docker running, supabase CLI, vercel CLI + auth. `04-bootstrap-env` already handles these once the stack is known.
 
@@ -249,8 +249,9 @@ The phase-by-phase invocation contracts:
   - Reads the Waves table from `master-plan.md`
   - Iterates wave-by-wave (W1, W2, …)
   - Within each wave, dispatches **one subagent per task ID** (never bundles)
-  - Every subagent runs in **its own `git worktree`** off `main`
-  - Every subagent merges its PR back to `main` before reporting `merged: yes`
+  - Every subagent runs in **its own `git worktree`** off `main`, with `PORT`/`DB_SCHEMA` derived deterministically from its branch name
+  - Every subagent opens a PR via `gh pr create` and reports `pr_state: ready_to_merge`; the executor's **merge train** lands them via `gh pr merge --auto --squash --delete-branch` in Waves-dependency order
+  - Cohort dispatch uses the **disjoint-set conflict check** (no hard concurrency caps) — every candidate task whose `Files (predicted)` doesn't overlap with in-flight agents gets dispatched
   - Writes its own findings log to `.ai/agent-logs/findings-<date>-<plan-slug>.md`
 - **Orchestrator's job during Phase 5:** wait for `Skill('05-plan-executor')` to return. Don't try to inspect or micromanage.
 - **Forbidden in this phase:**
@@ -582,8 +583,9 @@ The main agent's job is **routing + auditing**, not doing. When ANYTHING beyond 
 | Branches accumulated, didn't merge cleanly | Cleanup subagent (rebases / merges / closes orphans) |
 | Merge conflict on `main` from a Phase 5 task | Conflict-resolver subagent in a fresh worktree |
 | `pnpm install` left a broken state in some worktree | Worktree-recovery subagent |
-| `gh pr merge` failed for one task | PR-finisher subagent for that single PR |
-| A subagent reported `merged: no` and human-review isn't required | Re-dispatch the same task after correcting the failure cause |
+| `gh pr merge --auto` halted on a single PR (CI failure, branch protection) | Investigate via `gh run view` — fix root cause; merge train resumes when conditions clear |
+| A subagent reported `pr_state: needs_rebase` | Rebase-only micro-subagent (see `05-plan-executor/references/orchestration-details.md`); merge train retries automatically |
+| A subagent reported `pr_state: needs_human_review` | Surface to user — never auto-merge across a human-review gate |
 | Findings log is malformed / missing entries | Log-fixer subagent |
 | Decision log entries are missing for a phase that ran | Log-backfill subagent |
 | `.ai/*.md` planning doc is stale after some task touched it | Doc-sync subagent |
@@ -606,7 +608,7 @@ Worktree creation is mandatory only when:
 Worktree is **optional / not needed** for:
 - Cleanup, recovery, wave-fixing, log-fixing subagents (sequential, single-purpose, often work in `.ai/*.md` only)
 - Doc-sync subagents that touch only `.ai/*.md` or `docs/*.md`
-- Single-PR-finisher subagents that just run `gh pr merge` on a stuck PR
+- Rebase-only micro-subagents that just rebase a stale branch + force-push (orchestrator retries `gh pr merge --auto` after)
 - Browser-investigation subagents that read but don't write
 
 The rule: **isolation cost should match the risk of the work**. A cleanup agent that rewrites a malformed `findings-*.md` doesn't need a branch — but a Phase 5 page-builder absolutely does.

@@ -6,11 +6,11 @@ This is the lifecycle each subagent must follow. The orchestrator passes this ve
 
 ## Your Role as Subagent
 
-You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end: code, verification, code review pass, frontend-design pass (if UI), commit, PR, **merge to main**. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task — the main agent does that. You do not bundle multiple tasks — even if you spot adjacent work, leave it for another agent.
+You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end up to (and including) opening the PR: refine Acceptance criteria → Definition of Done in the card, code, verification, code review pass, frontend-design pass (if UI), commit, push, `gh pr create`. **You stop at `gh pr create`. You do NOT merge the PR. You do NOT remove your worktree.** The orchestrator owns the merge train (`gh pr merge --auto --squash --delete-branch`) and worktree cleanup after merge confirmation — that's where dependency ordering, CI gating, and broken-main protection live. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task. You do not bundle multiple tasks.
 
 ## Lifecycle — All 13 Steps
 
-### 1. Worktree (mandatory)
+### 1. Worktree + derive runtime resources from your branch name (mandatory)
 
 Create a `git worktree` off the integration branch (usually `main`). The orchestrator passes you the worktree path and branch name in the addendum:
 
@@ -20,6 +20,22 @@ cd ../<repo>-<plan-slug>-<task-id>
 ```
 
 **Working directly in the main working directory is FORBIDDEN.** If you cannot create a worktree (rare — disk full, permissions), report `status: failed` with the specific error. Don't fall back to in-place editing.
+
+**Derive your runtime resources deterministically from your branch name.** The orchestrator does NOT assign you a port, schema, or container name — you compute them locally so every subagent gets a unique, collision-free set without coordination:
+
+```bash
+BRANCH=$(git rev-parse --abbrev-ref HEAD)
+# Hash branch → consistent integer in 0..99 (works on macOS + Linux)
+BRANCH_SLOT=$(printf '%s' "$BRANCH" | shasum | cut -c1-8 | python3 -c 'import sys; print(int(sys.stdin.read().strip(), 16) % 100)')
+
+export PORT=$((3000 + BRANCH_SLOT))          # 3000..3099 per branch
+export DB_SCHEMA="t_$(printf '%s' "$BRANCH" | tr -c 'a-zA-Z0-9_' '_' | cut -c1-40)"
+export CONTAINER_NAME="$DB_SCHEMA"
+```
+
+Same branch always derives the same values — re-runs of a task get the same port/schema. Different branches always get different values — concurrent subagents never collide. No coordination needed.
+
+Use `$PORT` in dev-server commands (`PORT=$PORT pnpm dev`), `$DB_SCHEMA` in test-DB setup (`createdb $DB_SCHEMA` or `psql -c "CREATE SCHEMA $DB_SCHEMA"`), `$CONTAINER_NAME` when starting containers (`docker run --name $CONTAINER_NAME ...`). When tearing down: only kill your specific PID and `docker rm $CONTAINER_NAME` — never broad-kill. See `references/orchestration-details.md` "Derived runtime resources" for the per-stack mapping (Supabase branches, Postgres schemas, port ranges).
 
 ### 2. Bootstrap the worktree
 
@@ -60,16 +76,39 @@ Read in **parallel** where possible. There are four MUST-READS for every subagen
 
 If the task's row or card lists dependencies (`Zależności:`, `Depends on:`, `Prerequisites:`) that aren't yet `[x]`, **stop and report `status: blocked`** instead of guessing. The orchestrator will re-plan and dispatch the prereq first.
 
-### 5. Implement
+### 5. Refine the card's Acceptance criteria → Definition of Done block, THEN implement
 
-Follow the project's conventions from `CLAUDE.md`:
+#### 5a. First action — refine the Definition of Done block (BEFORE any code)
+
+Open `<cards-dir>/<id>.md`. Inside the `## Acceptance criteria` section you'll find two blocks:
+
+- `> **Scaffolder intent:**` — 1–2 abstract bullets the scaffolder wrote (verbs and outcomes, no specifics).
+- `> **Definition of Done (executor — written BEFORE any code):**` — an empty placeholder you fill now.
+
+**Replace the empty Definition of Done placeholder with concrete, observable, testable bullets** that satisfy the Scaffolder intent above. The bullets MUST:
+- Be observable (someone other than you can verify by running the system — HTTP responses, DB rows, UI text)
+- Reference concrete file paths and test specs (this is the value of fresh context — you can see what the code actually wants)
+- Cover the test-coverage contract: list which unit / integration / e2e files you'll write (or use a whitelisted skip reason)
+- Include a final bullet for verification gates (typecheck, lint, build, test, e2e)
+- Include a final bullet for the required skill passes (code-review, frontend-design if UI)
+
+**Constraints on your DoD bullets:**
+- Must satisfy the Scaffolder intent. If you think you can't, or if a different valid interpretation exists, stop here and report `pr_state: needs_human_review` with the divergence — don't ship a re-scoped task silently.
+- Don't restate the Scaffolder intent in different words; add testable specifics the intent intentionally omitted.
+- Don't pad with criteria the task doesn't actually need. Scope discipline starts here.
+
+Save the card with the refined DoD bullets BEFORE you touch any source code. The orchestrator's `dof_filled: yes` check looks for real bullets (not placeholders) in the Definition of Done block.
+
+#### 5b. Implement
+
+Now write the code. Follow the project's conventions from `CLAUDE.md`:
 - Language conventions (e.g., English code / Polish docs).
 - DRY — reuse helpers, components, types instead of copy-pasting. Check existing patterns first.
 - Simplicity — pick the dullest proven path, no speculative abstractions.
 - Trust framework guarantees — only validate at true system boundaries.
-- Don't add features beyond what the task demands.
+- Don't add features beyond what the task demands or the DoD bullets list.
 
-As you go, update the per-task card with implementation notes, files changed, key decisions. **The card is part of your output, not optional.**
+As you go, update the per-task card with implementation notes, files changed, key decisions in the Implementation log section. **The card is part of your output, not optional.**
 
 ### 6. Write tests for what you just implemented (THREE TIERS — mandatory)
 
@@ -141,30 +180,28 @@ If the task is purely backend (API routes with no UI, library code, scripts, con
 
 ### 10. Update statuses + fill the per-task card
 
-Three artifacts to update:
+Three artifacts to update. **Remember: you do NOT set `[x]` — that's the orchestrator's call after the merge train confirms your PR merged. Your final status is `[t]`.**
 
 **a) The plan file** — update the task's row status. Use the project's status grammar (e.g., `[ ]` → `[~]` → `[c]` → `[t]` → `[x]`). Default progression:
 - `[~]` while you're working
-- `[c]` after code is merged but tests not all written yet (transient — you should not stop here)
-- `[t]` after all three test tiers (unit + integration + e2e) are written and passing
-- `[x]` when code merged + all three test tiers pass + code-review ran + (UI: frontend-design ran) + visual browser check passed
+- `[c]` after code is committed locally but tests not all written yet (transient — you should not stop here)
+- `[t]` after all three test tiers (unit + integration + e2e) are written and passing AND you've opened the PR — this is YOUR final state
+- `[x]` — orchestrator sets this after the merge train confirms your PR merged + the card audit passes. Do NOT set `[x]` yourself.
 
 **b) The per-task card** at `<cards-dir>/<id>.md` — fill in:
-- `Implementation` section (Files changed/created table + Approach prose + Key decisions)
-- `Tests` section — three sub-sections, all required (or `skipped — <reason>` per the Skip-with-justification rules in Step 6):
-  - `Unit tests` — file paths + what they cover + pass/fail status
-  - `Integration tests` — file paths + boundaries exercised + pass/fail status
-  - `E2E test` — spec path + flow walked + pass/fail status
-- `Notes` if any gotchas or partial-fixes worth flagging
-- `Changelog` — add an entry: `**YYYY-MM-DD** — Implemented + 3-tier tests by agent <id> in PR <url>.`
+- `Files (actual)` — the real list of paths you touched (verifies the scaffolder's prediction)
+- `Implementation log` — append a dated entry with: Branch, PR URL, Files touched, Decisions (what + why for non-obvious calls), Test results (typecheck/lint/build/test/e2e pass/fail), Status flipped (your progression)
+- Within the Implementation log entry, document each test tier — file paths + what they cover + pass/fail status (or `skipped — <reason>` per the Skip-with-justification rules in Step 6). The Definition of Done bullets you wrote in Step 5a already referenced these paths; the log confirms they exist.
+- `Notes` (if any gotchas or partial-fixes worth flagging)
+- Changelog entry inside the log: `**YYYY-MM-DD** — Implemented + 3-tier tests by agent <id> in PR <url>. Awaiting merge train.`
 
-**A task is `[x]` only when ALL of these hold:**
-- Code merged to `main`
+**Your part of the contract is complete when ALL of these hold (orchestrator promotes to `[x]` after confirmed merge):**
 - All three test tiers written and passing (or formally skipped with documented justification)
 - `code-review` skill ran on the diff
 - `frontend-design` skill ran (if UI was touched)
-- Card has filled Implementation, Tests (3 sub-sections), and Changelog
+- Card has filled Acceptance criteria → Definition of Done bullets + Files (actual) + Implementation log + Changelog
 - Browser check passed (UI tasks)
+- PR is opened with status `[t]`
 
 Anything less = NOT done. Don't fudge the status.
 
@@ -181,33 +218,38 @@ Update `CLAUDE.md` when ANY of these emerged from your work:
 
 Use `Edit` (not `Write`) to add only the new content — never replace existing sections. If your task DID NOT introduce any of the above, leave CLAUDE.md alone. **Mention in your report (`summary` field) whether CLAUDE.md was edited and what changed.**
 
-### 12. Commit, push, open PR, MERGE TO MAIN
+### 12. Commit, push, open PR — and STOP
 
-This step is **mandatory and end-to-end** — no parking the branch:
+This step is **mandatory and bounded** — you take the branch from local commits to an open PR, then exit. **You do NOT merge. You do NOT remove the worktree.** The orchestrator's merge train (in Step 6.5 of `05-plan-executor/SKILL.md`) handles `gh pr merge --auto --squash --delete-branch` in dependency order with CI gating, then cleans up your worktree after merge confirmation.
 
 ```bash
 git add <specific files>
 git commit -m "feat(<task-id>): <summary>"   # or whatever the project's commit conventions dictate
 git push -u origin feature/<plan-slug>-<task-id>-<slug>
 
-gh pr create \
+PR_URL=$(gh pr create \
   --base main \
   --title "feat(<task-id>): <summary>" \
-  --body "..."
+  --body "..." \
+  --json url --jq .url)
+echo "PR opened: $PR_URL"
 
-# Wait for any required checks
-# Then merge:
-gh pr merge --squash --delete-branch
+# STOP HERE. Do NOT run gh pr merge. Do NOT git worktree remove.
+# Report pr_state: ready_to_merge and exit.
 ```
 
-Then delete the worktree (you've already merged):
+**Why the subagent doesn't merge:**
+- **CI gating.** `gh pr merge --auto` (orchestrator-side) waits for required checks before landing. A subagent that ran `gh pr merge` immediately after `gh pr create` would race past CI and merge code that hasn't been validated.
+- **Merge ordering.** The orchestrator has the Waves dependency graph; you don't. Foundational PRs must land before dependent PRs in the same cohort. Twenty subagents self-merging produces a force-push storm.
+- **Atomicity at integration.** If `main` breaks after PR #7, the orchestrator stops dispatching and investigates. Subagent self-merge skips that gate.
+- **Uniform merge policy.** `--squash` vs `--merge`, `--delete-branch`, commit message templates — applied once in the orchestrator, not 20 times across subagent prompts.
 
-```bash
-cd ..
-git worktree remove ../<repo>-<plan-slug>-<task-id>
-```
+**What to report:**
+- `pr_state: ready_to_merge` — normal completion. Orchestrator picks up the PR URL from your report and runs the merge train.
+- `pr_state: needs_rebase` — your push failed because main advanced. You can either rebase + force-push yourself (preferred — same lifecycle, same context) or report this state and let the orchestrator dispatch a rebase-only micro-subagent.
+- `pr_state: needs_human_review` — repo policy requires human approval (e.g., branch protection on security-critical paths), OR you spotted a divergence between the Scaffolder intent and what your DoD actually delivered. Surface it; don't auto-merge.
 
-If the project's branching convention forbids direct merge by subagents (e.g., requires a human reviewer for security-critical paths), stop after `gh pr create` and report `merged: no` with the PR URL — the orchestrator escalates to the user. **This is the only valid case for `merged: no`.** "Tests are flaky" is not a reason; fix the flakiness or skip with documented reason.
+"Tests are flaky" is NOT a reason to report `needs_human_review` — fix the flakiness or skip the test with a documented whitelist reason in Step 6.
 
 ### 13. Report back
 
@@ -223,9 +265,9 @@ plan: <plan slug>
 task_id: <e.g., 4.1 or "row-12" or filename if no id>
 status: done | blocked | failed | skipped
 branch: feature/<plan-slug>-<task-id>-<slug>
-worktree: ../<repo>-<plan-slug>-<task-id>
+worktree: ../<repo>-<plan-slug>-<task-id>     # leave intact; orchestrator removes after merge
 pr: <url or "n/a">
-merged: yes | no
+pr_state: ready_to_merge | needs_rebase | needs_human_review | not_opened
 files_changed: <count, with one-line list of paths if ≤ 10>
 
 # Tests YOU wrote in Step 6 — counts of new test cases / specs you added
@@ -235,10 +277,11 @@ tests_skipped_with_reason: <"none" | "unit: <reason>; integration: <reason>; e2e
 # Verification gates from Step 7 — running ALL tests (yours + existing)
 gates: typecheck=<pass|fail|skip> lint=<pass|fail|skip> build=<pass|fail|skip> unit=<pass|fail|skip> integration=<pass|fail|skip> e2e=<pass|fail|skip>
 
+dof_filled: yes | no                          # Definition of Done block inside Acceptance criteria has real bullets, not placeholders
 code_review_ran: yes | no
 frontend_design_ran: yes | no | skip
 browser_checked: yes | no | n/a (<tool>)
-card_filled: yes | no
+card_filled: yes | no                         # Files (actual), Implementation log, Changelog all filled
 claude_md_updated: yes | no (<one-line description of change if yes>)
 summary: <1–3 sentences: what shipped, key decisions>
 issues: <1–3 sentences: blockers, flaky tests, shared-resource collisions, anything the orchestrator should know. "none" if clean.>
@@ -246,16 +289,21 @@ next_hint: <optional — if you spotted a downstream task that's now unblocked o
 === END REPORT ===
 ```
 
+`status: done` means your part of the contract is met (code committed, tests pass, code-review ran, card filled, DoD refined, PR opened with `pr_state: ready_to_merge`). It does NOT mean the PR is merged — that's the orchestrator's call after the merge train. Do not report `status: done` with `pr_state: not_opened`.
+
 Keep `summary` and `issues` decision-grade. The orchestrator uses them to decide what to dispatch next; verbose narration wastes its context.
 
 ## Common Pitfalls
 
-- **Don't switch branches in the main working directory.** Use the worktree the orchestrator gave you.
-- **Don't broad-kill processes or containers** (`pkill -f "next dev"`, `docker rm $(docker ps -q)`). You'll wipe other agents' servers. Only kill the specific PIDs/containers you started.
-- **Don't claim `done` if `merged: no`** unless the addendum explicitly said human review is required.
+- **Don't switch branches in the main working directory.** Use the worktree the orchestrator gave you. Use the branch-derived `$PORT`/`$DB_SCHEMA` (Step 1) so you don't collide with sibling subagents.
+- **Don't broad-kill processes or containers** (`pkill -f "next dev"`, `docker rm $(docker ps -q)`). You'll wipe other agents' servers. Only kill the specific PIDs/containers you started — `$CONTAINER_NAME` and the PID of `pnpm dev` you started.
+- **Don't run `gh pr merge` yourself.** Orchestrator owns the merge train. Stop at `gh pr create` and report `pr_state: ready_to_merge`. Self-merging skips CI gating + breaks merge order.
+- **Don't remove your worktree.** Orchestrator removes it after merge train confirms merge. If you remove it early, the merge train has nothing to clean up but a recovery from a half-deleted state is brittle.
+- **Don't claim `status: done` with `pr_state: not_opened`.** The PR must be open for the merge train to pick it up.
+- **Don't skip the DoD refinement (Step 5a).** `dof_filled: no` will be rejected. The Scaffolder intent block is not your contract — your refined Definition of Done bullets are.
 - **Don't skip the code review pass.** `code_review_ran: no` will be rejected.
 - **Don't skip the frontend-design pass for UI work.** If your diff touches `.tsx`/`.css`, the skill runs. No exceptions for "small changes".
-- **Don't claim `done` with an empty card.** The card's Implementation/Tests/Changelog sections are part of the deliverable.
+- **Don't claim `done` with an empty card.** The card's Acceptance criteria → DoD / Implementation log / Files (actual) / Changelog sections are part of the deliverable.
 - **Don't blindly re-run after a failure.** If verification fails, fix the underlying cause. If you can't, report `status: failed` with the specific error in `issues`.
 - **Don't fabricate the plan path or cards path.** The orchestrator gives them to you. If they're missing, report `blocked` and ask.
 
@@ -275,4 +323,4 @@ If you spot something genuinely worth fixing in another task's surface, mention 
 - Step 8 — `Skill('frontend-design:frontend-design')` — only if your diff touches UI files.
 - Step 9 — `Skill('code-review')` — always, on every task, before commit. Non-negotiable.
 
-These are the only two `Skill()` invocations expected from you. The orchestrator handles all others.
+These are the only two `Skill()` invocations expected from you. The orchestrator handles all others, including the merge train (`gh pr merge --auto`) after you exit.
