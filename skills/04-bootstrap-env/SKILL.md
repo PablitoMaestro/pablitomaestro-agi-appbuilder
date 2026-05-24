@@ -46,7 +46,7 @@ Each recipe is a step-by-step provisioning script (CLIs to run, in order, with t
 
 ## Phase 2 — Stack-specific preflight
 
-The orchestrator's Step 0.5 already ran universal preflight (node, pnpm, git, chrome-devtools-mcp). Don't duplicate. Here, check ONLY what's stack-specific (now that we know the stack from `.ai/techstack.md`):
+The orchestrator's Step 0.5 already ran universal preflight (node, pnpm, git, browser MCP — `chrome-devtools-mcp` or similar). Don't duplicate. Here, check ONLY what's stack-specific (now that we know the stack from `.ai/techstack.md`):
 
 - Stack package manager (`bun` for CLI/lib stacks, `pnpm` already verified for default stack).
 - Stack-specific CLIs (`npx supabase` for Supabase stacks, `npx vercel` for Vercel deploys, etc.). Modern stacks pin them as workspace devDependencies — `pnpm install` provisions them. If missing, install the missing one only.

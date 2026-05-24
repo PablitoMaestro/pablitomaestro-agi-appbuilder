@@ -16,7 +16,7 @@ The orchestrator's Step 0.5. Runs before Phase 1 so the agent fails fast on miss
 | `pnpm --version` ≥ 10 | shell | yes (default stack) | Hard block — `npm i -g pnpm@latest` |
 | `git --version` | shell | yes | Hard block — install git |
 | `gh --version` + `gh auth status` | shell | warn | Warn now; Phase 4 re-prompts if still unauth'd |
-| MCP `chrome-devtools-mcp` available | check Claude Code's MCP server list | yes | Hard block — Phase 7 smoke depends on it; user installs via `claude mcp add` |
+| A browser-driving MCP available (`chrome-devtools-mcp` or similar — used by Phase 7 to launch the app, capture console + network + take screenshots) | check the runtime's MCP server list | yes | Hard block — Phase 7 smoke depends on it; user installs via the runtime's MCP-add command |
 | Working dir is a git repo (or empty) | `git rev-parse --git-dir` | warn | If non-git non-empty repo: warn + ask whether to `git init` |
 
 ## Stack-specific checks (deferred to Phase 4's preflight)
@@ -31,17 +31,16 @@ These ONLY make sense once the stack is picked (in Phase 1's PRD):
 
 ## MCP server check details
 
-Claude Code exposes installed MCP servers via its config. The orchestrator should check:
-1. Is `chrome-devtools-mcp` listed in available MCP servers?
+The runtime (Claude Code, Codex, etc.) exposes installed MCP servers via its config. The orchestrator should check:
+1. Is a browser-driving MCP listed in available MCP servers? `chrome-devtools-mcp` is the recommended one (drives Chrome over CDP — captures console, network, DOM, screenshots), but any equivalent that supports DOM interaction + console/network capture works.
 2. (Optional, recommended) `supabase` MCP — speeds up Phase 5 schema work
 3. (Optional, recommended) `vercel` MCP — speeds up Phase 4 + deploy
 
-Method: probe by attempting to invoke a no-op tool (e.g., `mcp__chrome-devtools-mcp__list_pages` with no args) and catching the "tool not available" error vs the "no pages open" error. Tool-not-available means the MCP isn't installed.
+Method: probe by attempting to invoke a no-op tool (e.g., `mcp__chrome-devtools-mcp__list_pages` with no args, or the equivalent on whichever browser MCP is installed) and catching the "tool not available" error vs the "no pages open" error. Tool-not-available across all known browser-MCP namespaces means no browser MCP is installed.
 
-If `chrome-devtools-mcp` is missing: hard block with message:
-> Phase 7 smoke test requires `chrome-devtools-mcp`. Install with:
-> `claude mcp add chrome-devtools-mcp` (or your platform's equivalent)
-> Then re-run `/00-build-app`.
+If no browser MCP is available: hard block with message:
+> Phase 7 smoke test requires a browser-driving MCP (drives a real browser to launch the app and verify it works end-to-end). The recommended one is `chrome-devtools-mcp`. Install with your runtime's MCP-add command (e.g., `claude mcp add chrome-devtools-mcp` in Claude Code, or the equivalent in Codex / other agent runtimes). Any equivalent browser MCP that supports DOM + console + network + screenshots works too.
+> Then re-run the orchestrator.
 
 ## Readiness report format
 
@@ -53,7 +52,7 @@ Print one structured block. Color codes are optional but help skim:
 ✅ node 20.11.0
 ✅ pnpm 10.4.0
 ✅ git 2.45.1
-✅ chrome-devtools-mcp (MCP)
+✅ chrome-devtools-mcp (browser MCP — or similar)
 ⚠️  gh — not authenticated (`gh auth login` deferrable to Phase 4)
 ✅ working dir is a git repo (clean tree)
 
@@ -64,11 +63,11 @@ If any blockers:
 
 ```
 ❌ docker — not running (required if stack uses Supabase local — DEFERRED, will re-check at Phase 4)
-❌ chrome-devtools-mcp (MCP) — not installed
+❌ no browser MCP installed (`chrome-devtools-mcp` or similar required for Phase 7 smoke)
 ❌ pnpm — not installed (>= 10 required for default Next.js+Supabase stack)
 
-Status: NOT READY — 1 hard blocker (chrome-devtools-mcp). Cannot proceed.
-Resolution: install chrome-devtools-mcp via `claude mcp add chrome-devtools-mcp`, then re-run.
+Status: NOT READY — 1 hard blocker (no browser MCP). Cannot proceed.
+Resolution: install a browser-driving MCP via your runtime's MCP-add command (e.g., `claude mcp add chrome-devtools-mcp` or the Codex equivalent), then re-run.
 ```
 
 ## Modes

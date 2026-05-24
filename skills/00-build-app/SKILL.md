@@ -48,7 +48,7 @@ These thoughts mean you are about to violate the compliance contract:
 | "6 multi-page agents (e.g., one agent builds /surowce + /oddzialy + 7 branch pages) is faster than 30 single-task agents." | NO. Speed is not the goal. Granularity of audit, isolation via worktree, and one-task-one-PR are the goals. |
 | "Sub-skill `03-scaffold-ai-canon` is overkill for this small project — I'll just write the canon files myself." | NO. The sub-skill exists. Use it. Small projects benefit MORE from discipline, not less. |
 | "Designs are already on disk, the design pick step is just decision-logging — I can skip the formal step." | NO. The pick step writes `design.md` token distillation, the autonomous-decisions log entry, and flips the checkbox. Skipping it leaves the system in an inconsistent state. |
-| "Phase 7 smoke via chrome-devtools-mcp inline is more practical than calling the smoke skill." | NO. `07-smoke-test-app` runs its own gates, writes its own report, knows where logs go. Inline smoke is unaudited. |
+| "Phase 7 smoke via a browser MCP inline is more practical than calling the smoke skill." | NO. `07-smoke-test-app` runs its own gates, writes its own report, knows where logs go. Inline smoke is unaudited. |
 | "I'll just do this one phase inline, the rest via the sub-skill." | NO. One inline phase corrupts the audit trail. All-or-nothing. If the sub-skill invocation is somehow broken for one phase, abort and report — do not work around it. |
 | "The master-plan-points cards take a long time, I'll skip creating them for this run." | NO. Cards ARE the per-task contract. Without them, executor agents have no input and reviewers have nothing to verify against. |
 | "Worktrees are heavyweight for a marketing site, single tree is fine." | NO. Worktrees are how parallel agents coexist without trampling each other. The cost is `cp .env.local`, not heavyweight. |
@@ -91,11 +91,11 @@ If `task=` is set, skip Step 0.5 + Step 1 — invoke `05-plan-executor` with `mo
 
 ## Step 0.5 — Tool preflight
 
-Verify universal tools (CLIs + MCP servers + auth) before any phase runs. Catching `chrome-devtools-mcp` missing now is much cheaper than catching it 30 min into the run when Phase 7 needs it.
+Verify universal tools (CLIs + MCP servers + auth) before any phase runs. Catching a missing browser MCP (e.g., `chrome-devtools-mcp` or similar — drives a real browser for screenshots, DOM, console, network) now is much cheaper than catching it 30 min into the run when Phase 7 needs it.
 
 Universal checks (run now):
 - `node --version` ≥ 20, `pnpm --version` ≥ 10, `git --version` — hard blockers
-- MCP `chrome-devtools-mcp` available — hard blocker (Phase 7 smoke depends on it)
+- A browser-driving MCP available (e.g., `chrome-devtools-mcp` or similar — used by Phase 7 to launch the app and capture console + network + screenshots) — hard blocker
 - `gh --version` + `gh auth status` — hard blocker (subagents open PRs via `gh pr create`; executor's merge train lands them via `gh pr merge --auto`)
 
 Stack-specific checks (deferred to Phase 4): docker running, supabase CLI, vercel CLI + auth. `04-bootstrap-env` already handles these once the stack is known.
@@ -589,7 +589,7 @@ The main agent's job is **routing + auditing**, not doing. When ANYTHING beyond 
 | Findings log is malformed / missing entries | Log-fixer subagent |
 | Decision log entries are missing for a phase that ran | Log-backfill subagent |
 | `.ai/*.md` planning doc is stale after some task touched it | Doc-sync subagent |
-| Need to confirm a subtle visual bug in the running app | Browser-investigation subagent (chrome-devtools-mcp specialist) |
+| Need to confirm a subtle visual bug in the running app | Browser-investigation subagent (browser MCP specialist — `chrome-devtools-mcp` or similar) |
 
 **Inline is OK only for these tiny, routing-grade actions:**
 - Reading a file to detect state (one or two reads, no edits)
