@@ -7,9 +7,9 @@ description: Generate N (1–100, default 10) self-contained HTML page design ex
 
 Spin up a team of N (1–100) parallel subagents, each producing one self-contained HTML page in a distinct visual direction, all rooted in a shared **Design Brief** detected from the repo (or supplied by the user). The page type defaults to **landing page** but the user can ask for any other page type in the same breath (pricing, about, dashboard, login, 404, blog post, marketing email, settings, etc.).
 
-> **Invocation contract:** This skill is invoked via `Skill('02-design-create-n-htmls')` — typically by `00-build-app` at Phase 2, but also standalone. The caller MUST NOT dispatch design subagents from main context; this skill owns the fanout.
+> **Invocation contract:** This skill is `02-design-create-n-htmls` — typically invoked by `00-build-app` at Phase 2, but also standalone. The caller MUST NOT dispatch design subagents from main context; this skill owns the fanout.
 >
-> **This skill's responsibility ENDS at HTML generation.** It does NOT pick the best design and does NOT write `.ai/design.md`. Those are TWO separate Phase 1 master-plan tasks (1.1 and 1.2) executed by `05-plan-executor` subagents in their own worktrees with their own audit trail — the same lifecycle as every other master-plan task. The caller MUST NOT inline-pick or inline-distill tokens; that's a deviation hatch.
+> **This skill's responsibility ENDS at HTML generation.** It does NOT pick the best design and does NOT write `.ai/design.md`. Those are TWO separate Phase 1 master-plan tasks (1.1 and 1.2) executed by `05-plan-executor` subagents in isolated working copies with their own audit trail — the same lifecycle as every other master-plan task. The caller MUST NOT inline-pick or inline-distill tokens; that's a deviation hatch.
 
 The skill's value isn't running agents in parallel — that's trivial. The value is producing a Design Brief specific enough to make the outputs cohesive, and detecting it from the repo so the user doesn't have to spell it out every time.
 
@@ -132,9 +132,9 @@ Fan out all N subagents in **one message** with parallel tool calls. Each agent 
 - Its slot number `<i>/<N>` and target filename `design-<NN>.html` (zero-padded so files sort correctly)
 - The full output directory path
 
-Use `general-purpose` subagent type. The subagent prompt below already instructs each agent to invoke the `frontend-design` skill — keep that line in every dispatch (it's a no-op when the skill isn't installed, and a real taste-uplift when it is).
+Use fresh-context subagents. The subagent prompt below already instructs each agent to invoke the `frontend-design` skill — keep that line in every dispatch (it's a no-op when the skill isn't installed, and a real taste-uplift when it is).
 
-**Don't use `isolation: "worktree"` for this dispatch.** Each agent writes to its own filename — they don't conflict. Worktrees would multiply setup cost for no isolation benefit.
+**Don't isolate these in separate working copies.** Each agent writes to its own filename — they don't conflict. Isolation would multiply setup cost for no benefit.
 
 ### Subagent prompt template
 

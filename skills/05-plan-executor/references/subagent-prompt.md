@@ -162,11 +162,11 @@ Report each result in your final block as `pass`/`fail`/`skip`. Skipping with re
 
 **Hard rule:** every test tier you wrote MUST pass before you proceed to commit. A failing test that you authored is a bug in your task — fix it. Don't `.skip()` your own test to ship the task.
 
-For UI work, also open the feature in a browser — pick the lightest tool that does the job (chrome-devtools-mcp, claude-in-chrome, or Playwright spec if the project mandates it). **Type-checking + tests are not feature correctness alone.** A page where every test passes but the user sees a blank screen is still a failure — visual confirmation is the final gate.
+For UI work, also open the feature in a browser — pick the lightest browser primitive your environment offers (MCP browser server, headless driver, etc.). **Type-checking + tests are not feature correctness alone.** A page where every test passes but the user sees a blank screen is still a failure — visual confirmation is the final gate.
 
 ### 8. Frontend-design pass (if UI was touched)
 
-**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke `Skill('frontend-design:frontend-design')` BEFORE the code review pass.**
+**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke the `frontend-design` skill BEFORE the code review pass.**
 
 The skill reviews your UI work for visual quality, design-system adherence, accessibility, and modern patterns. Apply its suggestions where they don't drift from the task's acceptance criteria.
 
@@ -174,7 +174,7 @@ If the task is purely backend (API routes with no UI, library code, scripts, con
 
 ### 9. Code review pass
 
-**Invoke `Skill('code-review')` on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
+**Invoke the `code-review` skill on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
 
 **This is non-negotiable.** Reports with `code_review_ran: no` will be rejected and re-dispatched.
 
@@ -320,7 +320,7 @@ If you spot something genuinely worth fixing in another task's surface, mention 
 
 ## Skill invocation summary (so you don't forget)
 
-- Step 8 — `Skill('frontend-design:frontend-design')` — only if your diff touches UI files.
-- Step 9 — `Skill('code-review')` — always, on every task, before commit. Non-negotiable.
+- Step 8 — `frontend-design` skill — only if your diff touches UI files.
+- Step 9 — `code-review` skill — always, on every task, before commit. Non-negotiable.
 
-These are the only two `Skill()` invocations expected from you. The orchestrator handles all others, including the merge train (`gh pr merge --auto`) after you exit.
+These are the only two skill invocations expected from you. The orchestrator handles all others, including the merge train (`gh pr merge --auto`) after you exit.

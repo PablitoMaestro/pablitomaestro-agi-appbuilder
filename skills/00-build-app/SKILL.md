@@ -7,19 +7,19 @@ description: Build a complete production-ready app from an idea, an empty repo, 
 
 Take any web (or non-web) idea — or a partially-completed repo — through PRD, design, scaffolding, env provisioning, autonomous execution, optional review, and smoke test, until a production-ready app is running locally. One Claude session, two modes (supervised by default; fully autonomous when invoked with `gates=none`), resumable from any phase.
 
-This skill is a **thin orchestrator**. All phase logic lives in seven sub-skills. **You MUST invoke each sub-skill via the `Skill` tool — never write phase deliverables yourself in main context.**
+This skill is a **thin orchestrator**. All phase logic lives in seven sub-skills. **You MUST invoke each sub-skill — never write phase deliverables yourself in main context.** Use whatever skill-invocation primitive your environment provides.
 
 | # | Phase | Sub-skill (MUST be invoked) |
 |---|---|---|
-| 1 | Discovery (idea → PRD) | `Skill('01-discover-idea')` |
-| 2 | Design exploration | `Skill('02-design-create-n-htmls')` |
-| 3 | Scaffold the `.ai/` canon | `Skill('03-scaffold-ai-canon')` |
-| 4 | Environment provisioning | `Skill('04-bootstrap-env')` |
-| 5 | Autonomous execution | `Skill('05-plan-executor')` |
-| 6 | Autonomous review loop (optional, off by default) | `Skill('06-plan-reviewer')` |
-| 7 | Smoke test | `Skill('07-smoke-test-app')` |
+| 1 | Discovery (idea → PRD) | `01-discover-idea` |
+| 2 | Design exploration | `02-design-create-n-htmls` |
+| 3 | Scaffold the `.ai/` canon | `03-scaffold-ai-canon` |
+| 4 | Environment provisioning | `04-bootstrap-env` |
+| 5 | Autonomous execution | `05-plan-executor` |
+| 6 | Autonomous review loop (optional, off by default) | `06-plan-reviewer` |
+| 7 | Smoke test | `07-smoke-test-app` |
 
-The orchestrator owns: arg parsing, repo-state detection, mode selection, **routing every phase through the correct `Skill()` invocation**, the 3 strategic checkpoints, the autonomous-decision log, the final summary. **Nothing else.**
+The orchestrator owns: arg parsing, repo-state detection, mode selection, **routing every phase through its sub-skill invocation**, the 3 strategic checkpoints, the autonomous-decision log, the final summary. **Nothing else.**
 
 ## ⚠️ Compliance contract — read this first
 
@@ -27,15 +27,15 @@ This is the rule that overrides anything else in this document. You will be temp
 
 **Hard rules** (apply in every mode, including `gates=none`):
 
-1. **Every phase MUST be executed by invoking its sub-skill via the `Skill` tool.** Phase 1 = `Skill('01-discover-idea')`. Phase 2 = `Skill('02-design-create-n-htmls')`. Etc. There is no version of this orchestrator where phase artifacts are produced any other way.
+1. **Every phase MUST be executed by invoking its sub-skill.** Phase 1 = `01-discover-idea`. Phase 2 = `02-design-create-n-htmls`. Etc. There is no version of this orchestrator where phase artifacts are produced any other way.
 2. **NEVER write `.ai/PRD.md`, `.ai/functional-spec.md`, `.ai/site-map.md`, `.ai/techstack.md`, `.ai/environments.md`, `.ai/design.md`, expanded `.ai/master-plan.md` (phases 1+), or any page/component file in `apps/web/src/` directly from main context.** Those are sub-skill outputs.
 3. **NEVER bundle multiple master-plan tasks into a single agent.** One task = one agent dispatch. `05-plan-executor` enforces this; you do not bypass it.
-4. **NEVER dispatch ≥2 parallel agents into the same working tree.** Every parallel agent runs in its own `git worktree`. `05-plan-executor` enforces this; you do not bypass it.
-5. **NEVER mark a phase complete without proof:** the corresponding `Skill()` tool call appears in your message history AND the master-plan checkbox flipped to `[x]` AND the artifact file(s) exist on disk.
+4. **NEVER dispatch ≥2 parallel agents into the same working tree.** Every parallel agent runs in its own isolated working copy. `05-plan-executor` enforces this; you do not bypass it.
+5. **NEVER mark a phase complete without evidence on disk:** the artifact file(s) exist, the master-plan checkbox flipped to `[x]`, and (in autonomous mode) the decision-log entry names the sub-skill. Three signals — all required.
 6. **NEVER skip the per-task card lifecycle.** Every task in the master-plan has a card at `.ai/master-plan-points/<id>.md`. Cards are created at scaffold time and filled by executor agents. A task without a filled card is not `[x]`.
-7. **Decision log is the audit trail in autonomous mode.** Every `Skill()` invocation MUST be logged with timestamp + sub-skill name + return summary. Phases without a corresponding log entry are not closed.
+7. **Decision log is the audit trail in autonomous mode.** Every sub-skill invocation MUST be logged with timestamp + sub-skill name + return summary. Phases without a corresponding log entry are not closed.
 
-If you catch yourself starting to write a phase artifact in main context, **STOP**. Restart the phase via the proper `Skill()` invocation.
+If you catch yourself starting to write a phase artifact in main context, **STOP**. Restart the phase via the proper sub-skill invocation.
 
 ## 🚩 Red flags — stop and self-check
 
@@ -48,11 +48,11 @@ These thoughts mean you are about to violate the compliance contract:
 | "6 multi-page agents (e.g., one agent builds /surowce + /oddzialy + 7 branch pages) is faster than 30 single-task agents." | NO. Speed is not the goal. Granularity of audit, isolation via worktree, and one-task-one-PR are the goals. |
 | "Sub-skill `03-scaffold-ai-canon` is overkill for this small project — I'll just write the canon files myself." | NO. The sub-skill exists. Use it. Small projects benefit MORE from discipline, not less. |
 | "Designs are already on disk, the design pick step is just decision-logging — I can skip the formal step." | NO. The pick step writes `design.md` token distillation, the autonomous-decisions log entry, and flips the checkbox. Skipping it leaves the system in an inconsistent state. |
-| "Phase 7 smoke via chrome-devtools-mcp inline is more practical than calling the smoke skill." | NO. `Skill('07-smoke-test-app')` runs its own gates, writes its own report, knows where logs go. Inline smoke is unaudited. |
-| "I'll just do this one phase inline, the rest via Skill()." | NO. One inline phase corrupts the audit trail. All-or-nothing. If `Skill()` is somehow broken for one phase, abort and report — do not work around it. |
+| "Phase 7 smoke via chrome-devtools-mcp inline is more practical than calling the smoke skill." | NO. `07-smoke-test-app` runs its own gates, writes its own report, knows where logs go. Inline smoke is unaudited. |
+| "I'll just do this one phase inline, the rest via the sub-skill." | NO. One inline phase corrupts the audit trail. All-or-nothing. If the sub-skill invocation is somehow broken for one phase, abort and report — do not work around it. |
 | "The master-plan-points cards take a long time, I'll skip creating them for this run." | NO. Cards ARE the per-task contract. Without them, executor agents have no input and reviewers have nothing to verify against. |
 | "Worktrees are heavyweight for a marketing site, single tree is fine." | NO. Worktrees are how parallel agents coexist without trampling each other. The cost is `cp .env.local`, not heavyweight. |
-| "I remember what `01-discover-idea` does, I don't need to invoke it." | NO. The sub-skill version evolves. Invoking via `Skill()` loads the current authoritative behavior. |
+| "I remember what `01-discover-idea` does, I don't need to invoke it." | NO. The sub-skill version evolves. Invoking it loads the current authoritative behavior. |
 
 If any of these fire, **stop, log the temptation in the decision log, and route through the proper sub-skill instead.**
 
@@ -87,7 +87,7 @@ Extract:
 - `deploy` — `local` (default) | `prod`
 - `force` — `no` (default) | `yes` (allows from=scratch on existing artifacts)
 
-If `task=` is set, skip Step 0.5 + Step 1 — invoke `Skill('05-plan-executor')` with `mode=B` and the task ID, then return its summary.
+If `task=` is set, skip Step 0.5 + Step 1 — invoke `05-plan-executor` with `mode=B` and the task ID, then return its summary.
 
 ## Step 0.5 — Tool preflight
 
@@ -149,7 +149,7 @@ Report to user (or log in autonomous mode):
 Detected entry phase: <N> (<reason>). Mode: <mode>. Gates: <gates>. Review: <review>. Will run phases <entry..end>.
 ```
 
-## Step 2 — Run phases sequentially via `Skill()`
+## Step 2 — Run phases sequentially
 
 For each phase from `entry_phase` to 7 (or 6 if smoke is the end), run this exact loop:
 
@@ -157,14 +157,14 @@ For each phase from `entry_phase` to 7 (or 6 if smoke is the end), run this exac
 For each phase N:
     1. Verify pre-condition: master-plan task 0.<N> is [ ] or [~]
        (or: detect that we're reentering phase via override)
-    2. Invoke Skill('XX-skill-name') with the documented args
-    3. Wait for the Skill tool's return
+    2. Invoke the phase's sub-skill with the documented args
+    3. Wait for its return
     4. Verify post-condition:
        - All artifact files for phase N exist on disk
        - Master-plan task 0.<N> is [x]
-       - In autonomous mode: a decision-log entry exists naming Skill('XX')
+       - In autonomous mode: a decision-log entry names the sub-skill
     5. If post-condition fails → ABORT, do not proceed. Report what's missing.
-    6. Emit one-line summary to user/log: "Phase N complete via Skill('XX'): <artifacts>"
+    6. Emit one-line summary to user/log: "Phase N complete (<sub-skill>): <artifacts>"
     7. Continue to phase N+1
 ```
 
@@ -172,7 +172,7 @@ The phase-by-phase invocation contracts:
 
 ### Phase 1 — Discover idea
 
-**You MUST invoke `Skill('01-discover-idea')`. Do not write `.ai/PRD.md` yourself.**
+**You MUST invoke `01-discover-idea`. Do not write `.ai/PRD.md` yourself.**
 
 - **Args to pass:** `idea`, `mode`, `decision_log_path`, `language` (English default; Polish if `CLAUDE.md` says so or PRD signals it)
 - **Expected output (sub-skill produces these):**
@@ -184,12 +184,12 @@ The phase-by-phase invocation contracts:
 - **Forbidden in this phase:**
   - Writing PRD content yourself
   - Writing master-plan structure yourself
-  - Skipping the `Skill()` call because "the user already gave context"
+  - Skipping the sub-skill invocation because "the user already gave context"
 - **Checkpoint (supervised, gates ≥ default):** present PRD; user approves / redos / aborts.
 
 ### Phase 2 — Design exploration
 
-**You MUST invoke `Skill('02-design-create-n-htmls')`. Do not dispatch design subagents inline yourself. Do not pick the best HTML inline. Do not write `.ai/design.md` inline.**
+**You MUST invoke `02-design-create-n-htmls`. Do not dispatch design subagents inline yourself. Do not pick the best HTML inline. Do not write `.ai/design.md` inline.**
 
 - **Args to pass:** `n` (default 10), `page_type` (from PRD; "landing page" by default), `decision_log_path`
 - **Expected output:**
@@ -205,7 +205,7 @@ The phase-by-phase invocation contracts:
 
 ### Phase 3 — Scaffold `.ai/` canon
 
-**You MUST invoke `Skill('03-scaffold-ai-canon')`. Do not write `functional-spec.md`, `site-map.md`, `techstack.md`, `environments.md`, or expand `master-plan.md` yourself.**
+**You MUST invoke `03-scaffold-ai-canon`. Do not write `functional-spec.md`, `site-map.md`, `techstack.md`, `environments.md`, or expand `master-plan.md` yourself.**
 
 - **Args to pass:** `language`, `mode`, `decision_log_path`
 - **Expected output:**
@@ -226,7 +226,7 @@ The phase-by-phase invocation contracts:
 
 ### Phase 4 — Bootstrap env
 
-**You MUST invoke `Skill('04-bootstrap-env')`. Do not run `pnpm install` / write `.env.local` / scaffold layout yourself.**
+**You MUST invoke `04-bootstrap-env`. Do not run `pnpm install` / write `.env.local` / scaffold layout yourself.**
 
 - **Args to pass:** `mode`, `decision_log_path`, `gates=all` flag if requested
 - **Expected output:**
@@ -242,7 +242,7 @@ The phase-by-phase invocation contracts:
 
 ### Phase 5 — Execute master plan
 
-**You MUST invoke `Skill('05-plan-executor')` in Mode A. Do not dispatch page-builder subagents directly from main context.**
+**You MUST invoke `05-plan-executor` in Mode A. Do not dispatch page-builder subagents directly from main context.**
 
 - **Args to pass:** `mode=A`, `plan_path=.ai/master-plan.md`, `cards_dir=.ai/master-plan-points/`, project conventions (auto-detected from `CLAUDE.md`)
 - **Expected behavior of `05-plan-executor`:**
@@ -253,7 +253,7 @@ The phase-by-phase invocation contracts:
   - Every subagent opens a PR via `gh pr create` and reports `pr_state: ready_to_merge`; the executor's **merge train** lands them via `gh pr merge --auto --squash --delete-branch` in Waves-dependency order
   - Cohort dispatch uses the **disjoint-set conflict check** (no hard concurrency caps) — every candidate task whose `Files (predicted)` doesn't overlap with in-flight agents gets dispatched
   - Writes its own findings log to `.ai/agent-logs/findings-<date>-<plan-slug>.md`
-- **Orchestrator's job during Phase 5:** wait for `Skill('05-plan-executor')` to return. Don't try to inspect or micromanage.
+- **Orchestrator's job during Phase 5:** wait for `05-plan-executor` to return. Don't try to inspect or micromanage.
 - **Forbidden in this phase:**
   - Dispatching page-builder agents directly from main context
   - Bundling multiple master-plan tasks into one agent ("agent for /surowce + /oddzialy + 7 branch pages" — NO, that's seven distinct tasks = seven agents)
@@ -265,7 +265,7 @@ The phase-by-phase invocation contracts:
 
 ### Phase 6 — Review loop (optional, off by default)
 
-**Skip if `review=off` (default). Otherwise, you MUST invoke `Skill('06-plan-reviewer')` in Mode A.**
+**Skip if `review=off` (default). Otherwise, you MUST invoke `06-plan-reviewer` in Mode A.**
 
 - **Args to pass:** `plan_path`, `security_review=true` if `review=full`, `iter` cap
 - **Expected behavior:** `06-plan-reviewer` audits each `[x]` task with one review-subagent per task in worktrees, surfaces `improved`/`extended`/`issues_found` per task, and (for issues_found) queues new master-plan tasks for `05-plan-executor` to handle on a follow-up pass.
@@ -274,16 +274,16 @@ The phase-by-phase invocation contracts:
 
 ### Phase 7 — Smoke test
 
-**You MUST invoke `Skill('07-smoke-test-app')`. Do not run inline smoke probes via curl/chrome-devtools yourself.**
+**You MUST invoke `07-smoke-test-app`. Do not run inline smoke probes via curl/chrome-devtools yourself.**
 
 - **Args to pass:** `repair=true` if `mode=autonomous` (lets the smoke skill auto-fix small issues like missing imports or missing assets); `repair=false` in supervised mode unless user opts in
 - **Expected output:** `.ai/agent-logs/smoke-<date>.md` with all gates explicit
-- **Forbidden:** marking the build "complete" without `Skill('07-smoke-test-app')` returning a green report.
+- **Forbidden:** marking the build "complete" without `07-smoke-test-app` returning a green report.
 
 ### (Optional) Final pass — Deploy to prod
 
 - Runs only if `deploy=prod`.
-- Invokes `Skill('vercel:deploy')` (or stack-equivalent). Waits for green deploy URL.
+- Invokes the `vercel:deploy` skill (or stack-equivalent). Waits for green deploy URL.
 - Reports the prod URL in the final summary.
 
 ## Step 2.5 — Main agent commit cadence (after every phase)
@@ -346,14 +346,14 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 ## Phase 1 — Discover idea
 
 ```
-13:42 → Skill('01-discover-idea')        · write PRD from idea + extra-context.md
-13:48 ← returned                         · .ai/PRD.md (124 lines), 0.2 → [x]
+13:42 → 01-discover-idea                  · write PRD from idea + extra-context.md
+13:48 ← returned                          · .ai/PRD.md (124 lines), 0.2 → [x]
 ```
 
 ## Phase 2 — Design exploration
 
 ```
-13:48 → Skill('02-design-create-n-htmls') · n=10, page=landing
+13:48 → 02-design-create-n-htmls         · n=10, page=landing
         ├─ 13:48 ┬→ 10 parallel design subagents dispatched
         ├─ 13:55 ┴← all returned · 10 HTMLs in docs/design-ideas/<...>
 13:55   0.3 → [x] (HTMLs generated)
@@ -362,7 +362,7 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 ## Phase 5 — Execute master plan
 
 ```
-14:05 → Skill('05-plan-executor') Mode A
+14:05 → 05-plan-executor (Mode A)
         │
         ├─ W1 — Foundation (sequential 1.1→1.2→1.3→1.4→1.5→1.6 ∥ 1.7..1.9)
         │   ├─ 14:06 → 1.1  Pick design direction       · worktree feature/1.1
@@ -389,7 +389,7 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 ## Phase 7 — Smoke test
 
 ```
-15:32 → Skill('07-smoke-test-app')
+15:32 → 07-smoke-test-app
 15:35 ← all 4 gates green                · 18/18 routes 200, console clean
 ```
 
@@ -397,7 +397,7 @@ The main agent maintains **one human-readable timeline file per run** at `.ai/ag
 
 ```
 14:52 ⚠ task 4.2 report rejected         · code_review_ran=no
-14:52 → re-dispatched 4.2                · explicit "Skill('code-review') is mandatory"
+14:52 → re-dispatched 4.2                · explicit "code-review skill is mandatory"
 14:55 ← merged PR #29
 ```
 
@@ -421,7 +421,7 @@ Append at these moments (NOT after every single tool call — that's what hooks 
 
 | Append a line for... | Granularity |
 |----------------------|-------------|
-| Each `Skill('XX')` invocation + its return | One `→` line + one `←` line |
+| Each sub-skill invocation + its return | One `→` line + one `←` line |
 | Each subagent dispatch in Phase 5/6 | One indented `├─` line per dispatch |
 | Each subagent return (with PR # if merged) | One indented line under same parent |
 | Each wave open / close | Bracket the wave with header + footer |
@@ -486,7 +486,7 @@ Watch for inline edits via `git diff` between checkpoint emit and user reply —
 
    ```
    ## YYYY-MM-DD HH:MM — Phase N (<sub-skill>), autonomous mode
-   - Skill('XX-skill-name') invoked
+   - Sub-skill `<XX-skill-name>` invoked
      - Args: { ... }
      - Returned: <summary>
    - <Decision>: <value>
@@ -496,7 +496,7 @@ Watch for inline edits via `git diff` between checkpoint emit and user reply —
 4. Pause only on:
    - **Hard block** — missing API credential the agent cannot self-source.
    - **Double-failure on a phase** — after 2 retries, present structured "what worked / what didn't / proposed remediation" report.
-   - **Compliance violation** — orchestrator detects it produced a phase artifact without a corresponding `Skill()` invocation. Self-report, restart the phase correctly.
+   - **Compliance violation** — orchestrator detects it produced a phase artifact without a corresponding sub-skill invocation. Self-report, restart the phase correctly.
 
 5. Final summary at the end with link to the decision log.
 
@@ -510,8 +510,8 @@ Watch for inline edits via `git diff` between checkpoint emit and user reply —
 
 Before emitting the final summary, the orchestrator MUST verify compliance:
 
-1. For each phase 1..7 that ran: did its `Skill()` invocation appear in the message history? If not, that phase is unaudited — restart it.
-2. For each phase: does the decision log have a corresponding "Skill('XX') invoked" entry (autonomous mode)? If not, the log is incomplete — append the missing entries from message history.
+1. For each phase 1..7 that ran: do its expected artifact files exist on disk AND is its master-plan Phase 0 checkbox `[x]`? Both must hold. A missing artifact or a still-`[ ]` checkbox means the phase didn't actually complete — restart it.
+2. For each phase (autonomous mode): does the decision log name the sub-skill that ran? If not, the log is incomplete — append the missing entries from your working notes.
 3. Master-plan checkboxes 0.1–0.6 + every Phase 1+ task: are they consistent with the artifacts on disk? If a task is `[x]` but no card exists, OR if a card has no Implementation / Tests (3 sub-sections) / Changelog filled in, the task is not actually done — fix or downgrade.
 4. For Phase 5: every shipped task should have a closed PR linked from its card. If `05-plan-executor` returned but cards lack PR URLs, surface that gap.
 5. **Test-coverage audit** — for every Phase 1+ task marked `[x]`: does its card have all three Tests sub-sections filled (or whitelisted skip reasons documented)? If any tier is missing without justification, dispatch an executor re-do for that task. Don't ship a build where some tasks are marked `[x]` but have zero unit/integration/e2e coverage.
@@ -527,14 +527,14 @@ Idea: "<verbatim>"
 Mode: <supervised|autonomous>
 Stack: <picked stack>
 
-Phases run (each via Skill() invocation):
-1. ✅ Skill('01-discover-idea') — PRD: <path>
-2. ✅ Skill('02-design-create-n-htmls') — picked: <design-NN.html>, tokens in .ai/design.md
-3. ✅ Skill('03-scaffold-ai-canon') — master plan: <N tasks across M waves>
-4. ✅ Skill('04-bootstrap-env') — local stack working
-5. ✅ Skill('05-plan-executor') — <X PRs merged across N worktrees, Y tasks shipped>
-6. <skipped|✅ Skill('06-plan-reviewer') — <N improvements, M issues found>>
-7. ✅ Skill('07-smoke-test-app') — all green / <N> warnings
+Phases run (each via its sub-skill):
+1. ✅ 01-discover-idea — PRD: <path>
+2. ✅ 02-design-create-n-htmls — picked: <design-NN.html>, tokens in .ai/design.md
+3. ✅ 03-scaffold-ai-canon — master plan: <N tasks across M waves>
+4. ✅ 04-bootstrap-env — local stack working
+5. ✅ 05-plan-executor — <X PRs merged across N worktrees, Y tasks shipped>
+6. <skipped|✅ 06-plan-reviewer — <N improvements, M issues found>>
+7. ✅ 07-smoke-test-app — all green / <N> warnings
 
 App running locally at: http://localhost:<port>
 
@@ -554,8 +554,8 @@ Next steps:
 
 1. **Detection beats interrogation.** Always check what the master-plan already says before asking. Resume cheaply.
 2. **Master-plan checkboxes are the state.** Phase 0 tracks the planning journey; Phases 1+ track app work. One file, one truth.
-3. **Sub-skills do the work; orchestrator routes via `Skill()`.** This file should never contain phase-specific logic.
-4. **Autonomous mode logs every load-bearing decision AND every `Skill()` invocation.** "I made this choice; here's why" — every time. The audit trail is the contract that makes autonomy trustworthy.
+3. **Sub-skills do the work; orchestrator routes between them.** This file should never contain phase-specific logic.
+4. **Autonomous mode logs every load-bearing decision AND every sub-skill invocation.** "I made this choice; here's why" — every time. The audit trail is the contract that makes autonomy trustworthy.
 5. **Failures pause, never auto-skip.** If a phase double-fails in autonomous mode, the agent yields control. Silent failure poisons the whole run.
 6. **One task = one agent = one worktree = one PR = one merge to main.** This is `05-plan-executor`'s contract; the orchestrator does not bypass it.
 
@@ -564,9 +564,9 @@ Next steps:
 The orchestrator runs in the user's main session. Without discipline its context bloats across 7 phases. Mitigations:
 
 1. **File-as-state, not memory-as-state.** Each phase reads what it needs from files (PRD, master-plan checkboxes, design.md, etc.). The orchestrator never has to "remember" what Phase 1 said in conversation history — Phase 4 can re-read `.ai/PRD.md`. This is why master-plan checkboxes are the only state.
-2. **One-line phase summaries.** When a phase completes, the orchestrator emits one line: "Phase N complete via Skill('XX'): <what was produced>". The full output stays on disk; only the summary lives in chat.
-3. **Heavy work goes to sub-skills' subagents.** Each sub-skill internally dispatches `general-purpose` subagents (with their own fresh contexts) for heavy work. `01-discover-idea` does this for the intake itself; `03-scaffold-ai-canon` does it for master-plan generation; `05-plan-executor` does it per-task; `06-plan-reviewer` does it per-review.
-4. **Sub-skills loaded sequentially.** When the orchestrator invokes a sub-skill via the `Skill` tool, that sub-skill's body loads into context. Only ONE sub-skill is active at a time — the previous one's content is no longer needed (its output is on disk). Don't re-invoke prior sub-skills from main context unless necessary; re-read the artifact file instead.
+2. **One-line phase summaries.** When a phase completes, the orchestrator emits one line: "Phase N complete (<sub-skill>): <what was produced>". The full output stays on disk; only the summary lives in chat.
+3. **Heavy work goes to sub-skills' subagents.** Each sub-skill internally dispatches fresh-context subagents for heavy work. `01-discover-idea` does this for the intake itself; `03-scaffold-ai-canon` does it for master-plan generation; `05-plan-executor` does it per-task; `06-plan-reviewer` does it per-review.
+4. **Sub-skills loaded sequentially.** When the orchestrator invokes a sub-skill, that sub-skill's body loads into context. Only ONE sub-skill is active at a time — the previous one's content is no longer needed (its output is on disk). Don't re-invoke prior sub-skills from main context unless necessary; re-read the artifact file instead.
 
 The single most context-protective rule: **after each phase, the orchestrator's next action should be `Read .ai/master-plan.md`, NOT a re-read of the prior phase's transcript.** That single discipline keeps the orchestrator lean.
 
@@ -628,6 +628,6 @@ When dispatching a non-worktree subagent, tell it explicitly: "You are running i
 - **Composition over monolith.** Each sub-skill is independently usable (`/01-discover-idea` works without the orchestrator). The orchestrator becomes optional, not foundational.
 - **Detection-driven resume.** Killing the agent mid-run, switching contexts, or re-invoking days later all resume cleanly because the artifacts ARE the state.
 - **Two modes, one shape.** Supervised and autonomous are the same flow with different checkpoint behavior — not separate code paths.
-- **Phase 5 + 6 unattended by design.** These are the long phases. The orchestrator hands off to `Skill('05-plan-executor')` / `Skill('06-plan-reviewer')` and waits; doesn't try to micromanage. The executor's cohort-loop logic runs there, not here.
-- **Smoke test as the contract for "production-ready, running locally".** Without runtime verification, the claim is empty. `Skill('07-smoke-test-app')` is the only allowed way to claim Phase 7 done.
+- **Phase 5 + 6 unattended by design.** These are the long phases. The orchestrator hands off to `05-plan-executor` / `06-plan-reviewer` and waits; doesn't try to micromanage. The executor's cohort-loop logic runs there, not here.
+- **Smoke test as the contract for "production-ready, running locally".** Without runtime verification, the claim is empty. `07-smoke-test-app` is the only allowed way to claim Phase 7 done.
 - **Compliance contract above all.** The Red Flags table exists because the failure mode of this orchestrator is "main agent feels qualified and writes phase artifacts inline". That failure is what the contract makes unrecoverable without a self-audit.

@@ -5,7 +5,7 @@ description: Expand the master-plan with phases 1+ and write the lighter `.ai/` 
 
 # 03 — Scaffold .ai/ Canon
 
-> **Invocation contract:** This skill is invoked via `Skill('03-scaffold-ai-canon')` — typically by `00-build-app` at Phase 3, but also standalone. The caller MUST NOT write `functional-spec.md`, `site-map.md`, `techstack.md`, `environments.md`, or expand `master-plan.md` themselves. The expansion is dispatched as a dedicated subagent here; the caller never handles it inline. If a Waves table is missing or illogical after the expansion, this skill auto-dispatches a wave-fixer subagent — the caller does NOT edit the table inline either.
+> **Invocation contract:** This skill is `03-scaffold-ai-canon` — typically invoked by `00-build-app` at Phase 3, but also standalone. The caller MUST NOT write `functional-spec.md`, `site-map.md`, `techstack.md`, `environments.md`, or expand `master-plan.md` themselves. The expansion is dispatched as a dedicated subagent here; the caller never handles it inline. If a Waves table is missing or illogical after the expansion, this skill auto-dispatches a wave-fixer subagent — the caller does NOT edit the table inline either.
 
 Take a locked `PRD.md` + locked `design.md` + the master-plan stub (created by `01-discover-idea` with Phase 0 only) and produce:
 - The lighter `.ai/` planning docs (site-map, functional-spec, environments, techstack-light)
@@ -227,7 +227,7 @@ After generating every doc, run a final pass that:
   - Updates the "Planning Structure" table to list ALL generated `.ai/*.md` docs with their purposes (PRD, design, techstack-light, site-map, functional-spec, environments, master-plan, master-plan-points/).
   - Adds a "Repo Layout" section if the project has a defined directory structure.
   - Adds any project-specific conventions surfaced in the PRD or design (e.g., specific naming patterns, route conventions).
-  - **Never overwrites existing user content** — only ADDS missing sections or updates the Planning Structure table. Use Edit (not Write) so existing sections are preserved.
+  - **Never overwrites existing user content** — only ADDS missing sections or updates the Planning Structure table. Modify in place; preserve everything else.
 
 DRY rule: if a fact appears in two docs, pick the one where it's most natural and link from the other. Common DRY violations:
 - Stack listed in PRD AND techstack → keep both, but PRD has 1-line summary, techstack has the rationale.

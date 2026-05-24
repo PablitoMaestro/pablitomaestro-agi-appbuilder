@@ -7,7 +7,7 @@ description: Boot the app locally and verify it actually runs end-to-end via a b
 
 Fast, narrow verification that an app actually runs after Phase 5 execution (and optionally Phase 6 review). Not a test suite, not an audit — a confidence check that the obvious things work end-to-end before claiming "production-ready, running locally."
 
-> **Invocation contract:** This skill is invoked via `Skill('07-smoke-test-app')` — typically by `00-build-app` at Phase 7, but also standalone. The caller MUST NOT run inline `curl` probes or chrome-devtools-mcp checks themselves and call that "smoke" — the formal smoke gates, the report file, and the repair-or-not decision all live in this skill.
+> **Invocation contract:** This skill is `07-smoke-test-app` — typically invoked by `00-build-app` at Phase 7, but also standalone. The caller MUST NOT run inline `curl` probes or browser checks themselves and call that "smoke" — the formal smoke gates, the report file, and the repair-or-not decision all live in this skill.
 
 The skill's value is in the **narrowness**: 4 concrete checks, fail fast, report concretely. A green smoke test is meaningful precisely because it doesn't try to be exhaustive.
 
@@ -59,10 +59,7 @@ Wait up to 60s for the dev server to respond on `http://localhost:<port>`. If it
 
 ## Phase 3 — Run the 4 checks
 
-Use the lightest browser tool that works:
-- `chrome-devtools-mcp` — preferred (a11y + console + network + perf trace)
-- `claude-in-chrome` — fallback for auth-bearing flows (preserves real Chrome cookies)
-- `agent-browser` — fallback for cross-viewport sweeps
+Use whatever browser tool your environment provides — pick the lightest that captures console + network + screenshots and can complete an auth round-trip. Don't reinvent: if an MCP browser server is available, use it.
 
 ### Check 1 — Boot
 - ✅ Pass: dev server returns `200` on `/` within 60s, no fatal log errors.
@@ -142,6 +139,6 @@ In **autonomous mode**, default `repair=true` because there's no human to triage
 
 - **Narrow checks beat exhaustive tests.** A green smoke is meaningful only if its scope is tight enough to be trustworthy. 4 checks is the minimum for "production-ready, running locally" without being a full test suite.
 - **Golden path comes from the plan, not from heuristics.** The master plan's #1 user story is what the team committed to as the core value — that's what smoke must verify.
-- **Browser-tool tier is a choice, not a default.** `chrome-devtools-mcp` for audits, `claude-in-chrome` for auth, `agent-browser` for sweeps — pick lightest that fits.
+- **Browser-tool tier is a choice, not a default.** Pick the lightest browser primitive your environment offers — what matters is console + network + screenshot capture, not which tool.
 - **Repair as a distinct phase.** Smoke test fails ≠ smoke test fixes. The fix is its own work, dispatched as a side-plan that re-enters Phase 5.
 - **Process discipline.** Never `pkill -f "next dev"` — there may be parallel agents running. Track the PID you started and only kill that.

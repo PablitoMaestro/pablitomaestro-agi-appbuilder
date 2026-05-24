@@ -7,7 +7,7 @@ description: Provision the dev environment for a project — Supabase, Vercel, G
 
 Take a locked `.ai/techstack.md` + `.ai/environments.md` and bring the dev environment to a state where `pnpm dev` (or the stack's equivalent) boots successfully. Recipes are stack-specific and live in `references/`; this skill picks the right one and runs it.
 
-> **Invocation contract:** This skill is invoked via `Skill('04-bootstrap-env')` — typically by `00-build-app` at Phase 4, but also standalone. The caller MUST NOT run `pnpm install` / write `.env.local` / scaffold `globals.css` themselves. Design-token implementation belongs to Phase 5 master-plan tasks (e.g., 1.1), not to this phase. Phase 4's contract: the dev server boots green, nothing more.
+> **Invocation contract:** This skill is `04-bootstrap-env` — typically invoked by `00-build-app` at Phase 4, but also standalone. The caller MUST NOT run `pnpm install` / write `.env.local` / scaffold `globals.css` themselves. Design-token implementation belongs to Phase 5 master-plan tasks (e.g., 1.1), not to this phase. Phase 4's contract: the dev server boots green, nothing more.
 
 The skill's value isn't running CLIs — it's the discipline of provisioning the right services with the right config, populating envs without ever inventing secret values, and writing a runbook so future humans (or agents) can reproduce the setup.
 
@@ -113,8 +113,8 @@ If any verify step fails, fix at the root cause. Don't flag-skip a failure into 
 
 Once Phase 6 verifies green (`pnpm dev` boots, build passes):
 
-1. Flip master-plan task `0.5 Env bootstrapped + runbook seeded` to `[x]`. Use a single Edit on `.ai/master-plan.md`.
-2. **Populate CLAUDE.md "Local Development" section** (currently a placeholder from `01-discover-idea`'s skeleton). Use Edit (not Write) — the rest of CLAUDE.md is untouched. Add real commands:
+1. Flip master-plan task `0.5 Env bootstrapped + runbook seeded` to `[x]` — one in-place change to `.ai/master-plan.md`.
+2. **Populate CLAUDE.md "Local Development" section** (currently a placeholder from `01-discover-idea`'s skeleton). Modify in place — preserve everything else in CLAUDE.md. Add real commands:
 
 ```markdown
 ## Local Development

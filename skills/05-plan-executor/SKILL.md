@@ -5,7 +5,7 @@ description: Execute one task or every remaining task from a markdown checklist 
 
 # Plan Executor
 
-> **Invocation contract:** This skill is invoked via `Skill('05-plan-executor')` — typically by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the worktree orchestration, the per-task card lifecycle (Acceptance criteria refined from scaffolder intent → Definition of Done → Implementation), the test-coverage contract, and the **merge train** (subagents open PRs; the orchestrator merges them to `main` via `gh pr merge --auto`). Bypassing it means subagents that don't write tests, don't run `code-review`, self-merge without CI gating — i.e., a broken audit trail.
+> **Invocation contract:** This skill is `05-plan-executor` — typically invoked by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the working-copy isolation, the per-task card lifecycle (Acceptance criteria refined from scaffolder intent → Definition of Done → Implementation), the test-coverage contract, and the **merge train** (subagents open PRs; the orchestrator merges them to `main` via `gh pr merge --auto`). Bypassing it means subagents that don't write tests, don't invoke the `code-review` skill, self-merge without CI gating — i.e., a broken audit trail.
 
 Drive a markdown-checklist implementation plan forward in two modes:
 
@@ -160,8 +160,8 @@ If the plan has NO Waves table, you stop and ask `03-scaffold-ai-canon` to add o
 - ❌ Bundle 2+ task IDs into one agent dispatch
 - ❌ Dispatch parallel agents into the same working tree
 - ❌ Mark a task `[c]` or `[x]` if its card lacks Acceptance criteria → Definition of Done bullets / Implementation / Tests / Files (actual) / Changelog
-- ❌ Skip the code review pass before commit (every subagent runs `Skill('code-review')` on its diff)
-- ❌ Skip the frontend-design pass for any task with `.tsx`/`.jsx`/`.css` changes (every UI subagent runs `Skill('frontend-design:frontend-design')` before commit)
+- ❌ Skip the code review pass before commit (every subagent invokes the `code-review` skill on its diff)
+- ❌ Skip the frontend-design pass for any task with `.tsx`/`.jsx`/`.css` changes (every UI subagent invokes the `frontend-design` skill before commit)
 - ❌ Let subagents self-merge. PR opens belong to the subagent; merges belong to the orchestrator's merge train (`gh pr merge --auto --squash --delete-branch` in dependency order)
 - ❌ Park branches indefinitely — the merge train runs every cohort
 - ❌ Apply hard concurrency caps (e.g., "max 3 parallel"). Use the file-set disjoint check from each card's "Files (predicted)" — dispatch every candidate whose Files set doesn't overlap with any in-flight agent's Files set. Over-serialize when Files is empty.
@@ -254,7 +254,7 @@ Before dispatching any subagent, do a one-time read pass to brief the cohort acc
 - **Worktree convention**: project's `CLAUDE.md` may dictate (e.g. `../<repo>-<id>`). If silent, default to `../<repo-name>-<task-id>`.
 - **Per-worktree gitignored files**: any `.env.local` / config / SDK token files that don't carry across worktrees. List them so subagents bootstrap correctly.
 - **Shared local infrastructure**: docker compose stacks, local databases, dev-server ports — these constrain concurrency. Note ports the project's dev/test commands use by default.
-- **UI surface check**: do any of the plan tasks touch `.tsx`/`.jsx`/`.css`/`.scss`? If yes, every such task's subagent will additionally invoke `Skill('frontend-design:frontend-design')` before committing — this is a project-level fact for the cohort prompts.
+- **UI surface check**: do any of the plan tasks touch `.tsx`/`.jsx`/`.css`/`.scss`? If yes, every such task's subagent additionally invokes the `frontend-design` skill before committing — this is a project-level fact for the cohort prompts.
 
 Pass the relevant findings to each subagent verbatim in its prompt addendum (Step 5).
 
@@ -280,7 +280,7 @@ If the current wave's parallel group is fully dispatched and you're now waiting 
 
 ## Step 5 — Dispatch the Cohort (one subagent per task)
 
-Spawn the cohort in a single message with multiple `Agent` tool calls in parallel. For each subagent, pass:
+Dispatch the cohort in parallel — one subagent per task, fresh context each, isolated working copy each. Use whatever subagent + isolation primitives your environment provides. For each subagent, pass:
 
 1. The full **subagent prompt template** from `references/subagent-prompt.md` — verbatim. This is the lifecycle the subagent must follow.
 2. The resolved plan file path, cards directory path, plan slug.
@@ -291,20 +291,10 @@ Spawn the cohort in a single message with multiple `Agent` tool calls in paralle
 7. Any sequencing constraint ("wait for task 3.4's PR to merge before pushing — your prereq").
 8. The detected project conventions from Step 3 (package manager, verification commands, gitignored env files).
 9. **Required skills the subagent MUST invoke during its lifecycle:**
-   - `Skill('code-review')` — runs on diff before commit. NON-NEGOTIABLE.
-   - `Skill('frontend-design:frontend-design')` — runs after implementation if the task touches `.tsx`/`.jsx`/`.css`/`.scss`. The subagent decides based on its own diff.
-10. **Reminder that the subagent stops at `gh pr create`** — the orchestrator runs the merge train in Step 6.5; the subagent does NOT self-merge and does NOT remove the worktree (orchestrator cleans up after confirmed merge).
+   - `code-review` — runs on diff before commit. NON-NEGOTIABLE.
+   - `frontend-design` — runs after implementation if the task touches `.tsx`/`.jsx`/`.css`/`.scss`. The subagent decides based on its own diff.
+10. **Reminder that the subagent stops at `gh pr create`** — the orchestrator runs the merge train in Step 6.5; the subagent does NOT self-merge and does NOT remove its working copy (orchestrator cleans up after confirmed merge).
 11. Any user override from the original request (e.g. "skip frontend tasks", "dry run — do not commit").
-
-The dispatching call shape (illustrative — actual call uses the `Agent` tool):
-
-```
-Agent({
-  description: "Execute task <id>",
-  subagent_type: "general-purpose",
-  prompt: <subagent-prompt-template> + <addendum with the 9 fields above>
-})
-```
 
 ## Step 6 — Collect Reports
 
@@ -392,8 +382,8 @@ The findings log (Step 7) is **orchestration-only**. Don't write to `.ai/agent-l
 
 ## DRY — Non-negotiable
 
-- Every subagent runs `Skill('code-review')` on its diff before opening the PR.
-- Every UI-touching subagent runs `Skill('frontend-design:frontend-design')` after implementation.
+- Every subagent invokes the `code-review` skill on its diff before opening the PR.
+- Every UI-touching subagent invokes the `frontend-design` skill after implementation.
 - The orchestrator's disjoint-set check (Step 4) prevents most overlapping-files collisions before dispatch — but when cards are imprecise and overlap slips through, call it out in each assignment so subagents coordinate via imports rather than copy-paste.
 - If a report shows a subagent created a helper that already exists elsewhere, demand a follow-up dedup **before pushing the PR through the merge train**. The merge train is the integration gate; dedup is part of the integration check, not a post-merge cleanup.
 - Watch for pattern duplication across reports in the same cohort (two subagents both adding `formatDuration()`) and either hold one PR back from the merge train until consolidated, or dispatch a cleanup subagent before advancing to the next wave.

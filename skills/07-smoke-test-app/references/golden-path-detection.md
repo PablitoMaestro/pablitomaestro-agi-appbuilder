@@ -55,15 +55,7 @@ If a required field has no obvious value and no default in the form, log the fie
 
 ## Selecting the browser tool
 
-Use the lightest tool that supports both DOM interaction and console/network capture:
-
-| Tool | Best for |
-|---|---|
-| `chrome-devtools-mcp` | Default. Has DOM, console, network, a11y, perf trace. |
-| `claude-in-chrome` | When the auth flow uses real Chrome session cookies (e.g., OAuth provider with strict CORS). |
-| `agent-browser` | When walking multiple viewports (desktop + mobile) in one pass. |
-
-`07-smoke-test-app/SKILL.md` defaults to `chrome-devtools-mcp` because it's the most capable for the 4-check matrix.
+Use the lightest browser primitive your environment provides that supports both DOM interaction and console/network capture. Default to a CDP-grade MCP browser if available — it covers all four checks. Drop to a real-session browser if auth needs real cookies; drop to a headless CLI for multi-viewport sweeps.
 
 ## Capturing failure context
 

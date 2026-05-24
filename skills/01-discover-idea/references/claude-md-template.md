@@ -112,21 +112,21 @@ A task is `[x]` only when code is merged, unit/integration tests pass, AND a vis
 
 ## Browser tooling for frontend work
 
-Four browser drivers are available, each with a distinct sweet spot. Pick the lightest one that can do the job.
+Pick the lightest browser primitive your environment offers that can do the job. Common shapes:
 
-| Tool | Invocation | When to reach for it |
-|------|------------|----------------------|
-| `claude-in-chrome` (MCP) | MCP tool calls | Quick scouting in your *real* logged-in Chrome — cookies/auth preserved. Cannot emulate viewport below the OS window minimum (~500px on macOS). Console capture is lazy (starts at first `read_console_messages` call). |
-| `chrome-devtools-mcp` (MCP) | MCP tool calls | Ad-hoc audits: `lighthouse_audit`, `performance_start_trace`, CDP-grade `emulate` for mobile viewports. **Only tool with Lighthouse/perf-trace.** |
-| `agent-browser` (CLI) | Bash (`agent-browser <cmd>`) | Shell-scriptable one-shot emulation. Best when looping across viewports/devices or chaining actions in a pipeline. Same engine as Playwright, no `.spec.ts` needed. |
-| `Playwright` | `.spec.ts` test files | The committed `[x]` visual e2e gate — repeatable, CI-grade. Use only when the flow needs to stay green over time. |
+| Shape | When to reach for it |
+|------|----------------------|
+| Browser MCP with real-session cookies | Quick scouting in your *real* logged-in browser — cookies/auth preserved. Best for "does it load? what's on it?" |
+| Browser MCP with CDP-grade controls | Ad-hoc audits: Lighthouse, perf traces, viewport emulation, a11y trees. |
+| Headless browser CLI | Shell-scriptable one-shot emulation. Best when looping across viewports/devices or chaining actions in a pipeline. |
+| Playwright `.spec.ts` | The committed `[x]` visual e2e gate — repeatable, CI-grade. Use only when the flow needs to stay green over time. |
 
-All four can read console logs and network requests. The split is about ergonomics, not capability.
+All four shapes can read console logs and network requests. The split is about ergonomics, not capability.
 
 **Rule of thumb:**
-- "Does it load? What's on it?" → `claude-in-chrome`
-- "Is the mobile layout broken? A11y? Perf?" → `chrome-devtools-mcp`
-- "Check this across 4 viewports / 6 devices" → `agent-browser` (loop in bash)
+- "Does it load? What's on it?" → cookie-preserving MCP browser
+- "Is the mobile layout broken? A11y? Perf?" → CDP-grade MCP browser
+- "Check this across 4 viewports / 6 devices" → headless CLI (loop in bash)
 - "Will this stay green in CI?" → Playwright
 
 When two tools can do the job, prefer less setup (MCP > CLI > Playwright) unless it's going into CI.

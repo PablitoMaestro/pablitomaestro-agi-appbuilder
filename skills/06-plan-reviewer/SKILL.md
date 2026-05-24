@@ -5,7 +5,7 @@ description: Review every completed task of a markdown checklist plan via one su
 
 # Plan Reviewer
 
-> **Invocation contract:** This skill is invoked via `Skill('06-plan-reviewer')` — typically by `00-build-app` at Phase 6 (off by default; on with `review=on` or `review=full`), but also standalone. The caller MUST NOT dispatch review subagents directly from main context. This skill owns the per-task audit lifecycle: each `[x]` task gets one review subagent that re-runs gates, verifies 3-tier test coverage, runs `code-review` (and `frontend-design` for UI), applies surgical fixes within budget, and merges its own PR if changes were needed.
+> **Invocation contract:** This skill is `06-plan-reviewer` — typically invoked by `00-build-app` at Phase 6 (off by default; on with `review=on` or `review=full`), but also standalone. The caller MUST NOT dispatch review subagents directly from main context. This skill owns the per-task audit lifecycle: each `[x]` task gets one review subagent that re-runs gates, verifies 3-tier test coverage, runs the `code-review` skill (and `frontend-design` for UI), applies surgical fixes within budget, and merges its own PR if changes were needed.
 
 Drive a markdown-checklist implementation plan into a clean state by reviewing each completed task. Symmetric to `05-plan-executor`:
 
@@ -102,7 +102,7 @@ From the head of the queue, pick 1–10 tasks under these caps:
 
 ## Step 5 — Dispatch the Cohort
 
-Spawn the cohort in a single message with parallel `Agent` tool calls. For each subagent:
+Dispatch the cohort in parallel — one subagent per task, fresh context each, isolated working copies. Use whatever subagent + isolation primitives your environment provides. For each subagent:
 
 1. The full **review subagent prompt template** from `references/review-subagent-prompt.md` — verbatim.
 2. The resolved plan path, cards directory path (or "none"), plan slug.
@@ -174,7 +174,7 @@ The findings log is **orchestration-only**. Don't write to it from Mode B.
 
 ## DRY — Non-negotiable
 
-- Every subagent runs the `code-review` skill on its diff. `code_review_ran: no` in a report = send it back, incomplete.
+- Every subagent invokes the `code-review` skill on its diff. `code_review_ran: no` in a report = send it back, incomplete.
 - Two+ reports flagging the same duplication → cleanup subagent, one central extraction.
 - `clean` is valid and expected. If every task returns `improved`/`extended`, subagents are *rewriting*, not reviewing — push back.
 - Less code, not differently-organized code. Moving duplication around doesn't count as a fix.

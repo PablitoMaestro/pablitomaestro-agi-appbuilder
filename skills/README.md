@@ -1,8 +1,8 @@
 # Build-app skills — index
 
-The seven skills in this directory compose into the `/00-build-app` orchestrator. Each is also independently invocable as `Skill('<name>')` for targeted use without the full pipeline.
+The seven skills in this directory compose into the `/00-build-app` orchestrator. Each is also independently invocable by name for targeted use without the full pipeline.
 
-> **TL;DR for the impatient:** start with `Skill('00-build-app')` and let it route. Sub-skills are invoked from there. Don't read all the SKILL.md files end-to-end — let the orchestrator load them as it needs.
+> **TL;DR for the impatient:** start with `00-build-app` and let it route. Sub-skills are invoked from there. Don't read all the SKILL.md files end-to-end — let the orchestrator load them as it needs.
 
 ## The seven skills
 
@@ -23,15 +23,15 @@ These rules apply to every skill in the pipeline. Each skill restates the parts 
 
 ### 1. Invocation contract
 
-**Every skill is invoked via the `Skill` tool. The caller never reproduces the skill's work inline.** Each skill's `> Invocation contract:` block at the top of its `SKILL.md` documents what the caller MUST NOT do. The orchestrator's compliance audit (Step 6 of `00-build-app`) verifies every phase has its `Skill('XX')` invocation in the message history.
+**Every skill is invoked through your environment's skill-invocation primitive. The caller never reproduces the skill's work inline.** Each skill's `> Invocation contract:` block at the top of its `SKILL.md` documents what the caller MUST NOT do. The orchestrator's compliance audit (Step 6 of `00-build-app`) verifies every phase by its artifacts on disk + master-plan checkbox state + decision-log entry — three independent signals that are identical across environments.
 
 ### 2. Test-coverage contract (Phase 5 + 6)
 
 **Every code-shipping task delivers three test tiers:** unit + integration + e2e. Skip only via whitelisted reason (`pure-config-no-logic`, `pure-presentation-no-boundaries`, `no-user-visible-surface`, `docs-only-task`). Defined in `05-plan-executor/SKILL.md § Test-coverage contract`; enforced by `06-plan-reviewer` Step 5a.
 
-### 3. Worktree + PR contract (Phase 5 + 6)
+### 3. Isolation + PR contract (Phase 5 + 6)
 
-**Every parallel agent OR every code-touching task in master-plan phases 1+ runs in its own `git worktree` and merges its own PR to `main`.** Cleanup / recovery / wave-fix / log / doc-sync subagents may share the main tree (sequential, single-purpose). Defined in `05-plan-executor/SKILL.md § Isolation contract` and `§ Integration contract`.
+**Every parallel agent OR every code-touching task in master-plan phases 1+ runs in its own isolated working copy and merges its own PR to `main`.** Cleanup / recovery / wave-fix / log / doc-sync subagents may share the main tree (sequential, single-purpose). Defined in `05-plan-executor/SKILL.md § Isolation contract` and `§ Integration contract`.
 
 ### 4. Granularity contract (Phase 5)
 
@@ -41,16 +41,16 @@ These rules apply to every skill in the pipeline. Each skill restates the parts 
 
 Every implementing or reviewing subagent MUST invoke:
 
-- `Skill('code-review')` on its diff, before commit. Non-negotiable.
-- `Skill('frontend-design:frontend-design')` if its diff touches `.tsx`/`.jsx`/`.css`/`.scss`/`.html` files.
+- `code-review` on its diff, before commit. Non-negotiable.
+- `frontend-design` if its diff touches `.tsx`/`.jsx`/`.css`/`.scss`/`.html` files.
 
-These are the only two `Skill()` calls expected from subagents; the orchestrator handles all phase-level skill routing.
+These are the only two skill invocations expected from subagents; the orchestrator handles all phase-level skill routing.
 
 ## Reading order if you ARE going to dive in
 
 For someone new to this skill set who wants to understand it, not just run it:
 
-1. `00-build-app/SKILL.md` — the spine. Compliance contract + Red Flags table at the top tells you what NOT to do; the phase loop tells you what each `Skill('XX')` produces.
+1. `00-build-app/SKILL.md` — the spine. Compliance contract + Red Flags table at the top tells you what NOT to do; the phase loop tells you what each sub-skill produces.
 2. `05-plan-executor/SKILL.md` — the longest phase, the most contracts. Granularity / Isolation / Integration / Card-lifecycle / Test-coverage / Wave contracts all live here.
 3. `05-plan-executor/references/subagent-prompt.md` — the 13-step lifecycle every code-shipping subagent follows. This is the contract that makes a task `[x]`.
 4. `03-scaffold-ai-canon/SKILL.md § REQUIRED — Waves table` — the format the executor consumes.
@@ -74,16 +74,16 @@ The other four skills (01, 02, 04, 07) are short and single-purpose; read their 
 
 Each skill works without the orchestrator:
 
-- `Skill('01-discover-idea')` — write a PRD for a fresh project
-- `Skill('02-design-create-n-htmls')` — N HTML design explorations for any page
-- `Skill('05-plan-executor')` Mode B — execute one task from any markdown plan
-- `Skill('06-plan-reviewer')` Mode B — review one shipped task
-- `Skill('07-smoke-test-app')` — narrow runtime sanity check
+- `01-discover-idea` — write a PRD for a fresh project
+- `02-design-create-n-htmls` — N HTML design explorations for any page
+- `05-plan-executor` Mode B — execute one task from any markdown plan
+- `06-plan-reviewer` Mode B — review one shipped task
+- `07-smoke-test-app` — narrow runtime sanity check
 
 `03-scaffold-ai-canon` and `04-bootstrap-env` are technically standalone-invocable too, but they assume locked PRD / techstack inputs respectively.
 
 ## What this directory does NOT contain
 
 - Stack-specific code generation guidance — that lives in plugin skills (`vercel:nextjs`, `vercel:shadcn`, `supabase:supabase`, etc.) which subagents invoke when their task touches the relevant stack.
-- Tool wrappers — `chrome-devtools-mcp`, `claude-in-chrome`, etc. are MCP servers, not skills. Subagents call them directly per the project's `CLAUDE.md § Browser tooling` table.
+- Tool wrappers — browser MCP servers, file editors, shell primitives. Subagents pick whichever ones their environment provides per the project's `CLAUDE.md § Browser tooling` table.
 - Project-specific config — that lives in this project's `CLAUDE.md` and `.ai/*.md` docs, not here.

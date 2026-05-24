@@ -67,7 +67,7 @@ If a tier is missing without a whitelisted skip reason, **report `verdict: issue
 
 #### b. DRY / over-engineering — MANDATORY
 
-**Invoke `Skill('code-review')` on the task's diff.** Apply its findings within the surgical budget (Step 6).
+**Invoke the `code-review` skill on the task's diff.** Apply its findings within the surgical budget (Step 6).
 
 Manual checks beyond what `code-review` covers:
 - Grep for likely-duplicated helpers (date formatters, `cn`, factory functions, validators).
@@ -75,7 +75,7 @@ Manual checks beyond what `code-review` covers:
 
 #### c. Frontend-design pass (if task touched UI)
 
-If the original task's `files_changed` list (in the card) contains `.tsx`/`.jsx`/`.css`/`.scss`, **invoke `Skill('frontend-design:frontend-design')`** to audit visual quality, design-system adherence, accessibility. Apply its findings within the surgical budget.
+If the original task's `files_changed` list (in the card) contains `.tsx`/`.jsx`/`.css`/`.scss`, **invoke the `frontend-design` skill** to audit visual quality, design-system adherence, accessibility. Apply its findings within the surgical budget.
 
 #### d. Spec drift
 
@@ -111,7 +111,7 @@ You may NOT:
 
 ### 7. Post-change verification
 
-Rerun the same gates from step 4. **Re-invoke `Skill('code-review')`** on the new diff if you made changes. Previously-green gates must stay green.
+Rerun the same gates from step 4. **Re-invoke the `code-review` skill** on the new diff if you made changes. Previously-green gates must stay green.
 
 If your change broke something and you can't fix it in-scope: **revert your change** and report `failed` with what broke.
 
@@ -209,9 +209,9 @@ next_hint: <optional — issue spotted in an adjacent task>
 
 ## Skill invocation summary
 
-- Step 5a — `Skill('code-review')` — always, on baseline diff. Required.
-- Step 5b — `Skill('frontend-design:frontend-design')` — only if original task touched UI files.
-- Step 7 — `Skill('code-review')` — re-invoked after your changes if you made any.
+- Step 5a — `code-review` skill — always, on baseline diff. Required.
+- Step 5b — `frontend-design` skill — only if original task touched UI files.
+- Step 7 — `code-review` skill — re-invoked after your changes if you made any.
 
 ## Discipline
 

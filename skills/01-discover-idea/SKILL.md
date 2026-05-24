@@ -7,7 +7,7 @@ description: Generate a `.ai/PRD.md` from a one-line idea, an empty repo, or a p
 
 Produce a single concise `.ai/PRD.md` that downstream phases (design, scaffolding, execution, smoke test) can rely on as the source of truth for product intent. Detect what the repo already says before interrogating the human; when the repo is silent, ask a tight one-shot intake.
 
-> **Invocation contract:** This skill is invoked via `Skill('01-discover-idea')` — typically by the `00-build-app` orchestrator at Phase 1, but also standalone. The caller MUST NOT write `.ai/PRD.md` themselves and then "skip" this skill — the PRD is THIS skill's output. If the file already exists from a previous run, this skill detects that and resumes instead of starting fresh.
+> **Invocation contract:** This skill is `01-discover-idea` — typically invoked by the `00-build-app` orchestrator at Phase 1, but also standalone. The caller MUST NOT write `.ai/PRD.md` themselves and then "skip" this skill — the PRD is THIS skill's output. If the file already exists from a previous run, this skill detects that and resumes instead of starting fresh.
 
 The skill's value isn't the PRD template — it's the discipline of producing a PRD that's *specific enough to constrain* (so subsequent phases don't drift) without *over-specifying* (so the agent can still make sensible local decisions inside it).
 
@@ -79,7 +79,7 @@ In autonomous mode, log the pick + the rule that matched to `.ai/agent-logs/auto
 
 ## Phase 4 — Dispatch artifact-writer subagent
 
-Once the dialogue is complete and decisions are made, the heavy formatting work (PRD body + master-plan stub + CLAUDE.md from template + AGENTS.md/GEMINI.md pointers) is dispatched to a single `general-purpose` subagent. Why dispatch:
+Once the dialogue is complete and decisions are made, the heavy formatting work (PRD body + master-plan stub + CLAUDE.md from template + AGENTS.md/GEMINI.md pointers) is dispatched to a single fresh-context subagent. Why dispatch:
 
 - The PRD is a ~200-line structured doc — heaviest single output of this skill. Formatting it inline bloats the orchestrator's context with content that's about to live on disk anyway.
 - CLAUDE.md is filled from a ~170-line template (`references/claude-md-template.md`). The subagent reads the template, substitutes project-specific bits, and writes — the orchestrator never needs to see the template body.
@@ -87,7 +87,7 @@ Once the dialogue is complete and decisions are made, the heavy formatting work 
 
 ### Subagent dispatch
 
-Spawn one `general-purpose` subagent with this prompt:
+Dispatch one fresh-context subagent (use whatever subagent primitive your environment provides) with this prompt:
 
 ```
 You are dispatched to write 5 files at the start of a new project. The user just finished a discovery dialogue with the orchestrator; you have all decisions below. Your job is to format the artifacts and write them to disk. Do NOT re-litigate decisions — they're locked.
