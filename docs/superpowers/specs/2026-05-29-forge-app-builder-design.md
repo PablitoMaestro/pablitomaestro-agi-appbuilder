@@ -52,8 +52,9 @@ Walk-away's one failure mode is building the wrong thing for days. The intake el
     captured as runnable criteria from the very start.
   - a **clickable static prototype** — the 3–4 key screens as throwaway HTML, generated in minutes,
     so the user validates *flow and look* before the long run begins.
-- **Upfront effort/cost estimate.** Before launch the agent estimates "~X hours / ~$Y to reach a
-  clean streak" and the user sets a **ceiling** — walk-away with a known envelope, not a blank cheque.
+- **Effort ceiling.** The user sets a budget ceiling (time/cost) up front; the agent reports live burn
+  against it and stops there. No upfront point-estimate — a prediction for an arbitrary app would be
+  wildly wrong and erode trust; the ceiling is the user's number, not the agent's guess.
 - The sign-off **is the launch button.** Not a mid-run gate (none exist) — it is "measure twice,
   then leave."
 
@@ -62,7 +63,8 @@ Walk-away's one failure mode is building the wrong thing for days. The intake el
 - Zero required interaction.
 - Continuous append-only **build journal** (live progress tree + decision log).
 - A **rolling preview URL** goes live the moment the first build is runnable, and updates as the app
-  grows. Peekable via `/workflows` or a generated status page.
+  grows. Peekable via `/workflows` + the build journal — no bespoke status page (redundant machinery
+  for a user who chose not to watch).
 - Optional, **non-blocking milestone pings** (tracer-bullet live, MVP live, entering polish, done).
 - **Non-blocking steering inbox:** the Forge reads `STEERING.md` at each milestone boundary; if the
   user dropped notes ("make it darker", "drop the calendar") it folds them in; if untouched, nothing
@@ -74,20 +76,20 @@ Walk-away's one failure mode is building the wrong thing for days. The intake el
 - **Live URL** (or local + screencast if no creds).
 - **Delivery report:** per-requirement evidence (a clip/screenshot of the agent *driving* each flow),
   the composite scorecard, decisions + why, known limitations, honest effort/cost, lessons learned.
-- **Confidence dossier:** calibrated, per-flow uncertainty rather than a flat "all green" — e.g.
-  "95% confident on checkout; 70% on the bulk-import edge case — here's why, and what I'd test next."
-  Honest calibration beats false certainty on a walk-away deliverable.
-- **Two-way doors:** the 1–2 most contentious decisions ship as **live toggleable variations** inside
-  the delivered app (e.g. two onboarding flows, two nav patterns), so the revision round is "pick A/B
-  live," not "describe what you meant."
+- **Evidence dossier:** per-flow *evidence strength*, not a vibes-based percentage — e.g. "checkout:
+  full e2e + adversarial QA + acceptance pass; bulk-import: e2e only, edge cases untested." Defensible
+  honesty about where coverage is strong vs thin, so you know exactly what to trust.
+- **Decisions & alternatives:** for the 1–2 most contentious choices, the report names the alternative
+  the agent considered and *why it was rejected* — so a revision is an informed nudge, not a guess.
+  (No live toggleable variants shipped in the app — that doubles oracle cost and bloats the codebase.)
 - **~60-second walkthrough screencast.**
 - **Maintainability kit:** architecture map + "where to edit what" + `SPEC.md` + plan, so the app is
   extensible, not a black box.
 - **Observability baked into the delivered app:** error tracking + structured logging + a health
   endpoint, so the app is debuggable once it's live in the real world ("production-ready" includes
   "diagnosable in production").
-- Stands by for **one free revision round** — either a free-form tweak ("bigger hero, add X" →
-  re-runs just that slice through the oracle) or simply flipping a two-way-door variation.
+- Stands by for **one free revision round**: a free-form tweak ("bigger hero, add X") re-runs just
+  that slice through the oracle.
 
 ## 2. The engine — five phases over a continuous closed loop
 
@@ -112,8 +114,10 @@ channel.
 - Decompose remaining work into units (features/screens).
 - Each unit: **build → verify-its-slice → repair** loop in an isolated worktree; integrates **only
   when green**.
-- After every integration, a **rolling whole-app oracle** replays all previously-green flows from
-  their **green-lock transcripts** — a new feature cannot silently break an old one.
+- After every integration, an **incremental rolling oracle** re-drives only the green-lock flows the
+  change can affect (test-impact analysis) + a cheap whole-app smoke — a new feature cannot silently
+  break an old one, *without* an O(units×flows) browser-run explosion. The full replay of every
+  green-lock transcript runs once, at the Phase-3 hardening gate.
 - **Adaptive branch:** if a unit's repair loop stalls after K attempts, spawn alternative approaches
   in parallel → judge → take the winner.
 - `STEERING.md` read at each unit boundary.
@@ -138,24 +142,8 @@ channel.
 - **Honest effort/cost reporting** against the ceiling set at intake.
 - **Scope sentinel:** enforces YAGNI even with infinite time — keeps work tied to `SPEC.md` +
   north-star; flags/avoids unrequested scope (the failure mode of "time is no issue" is gold-plating).
-
-### Cross-run experience base (compounding effectiveness)
-The biggest long-term lever: a **persistent, versioned library that compounds across every build**,
-not just within one run. It accumulates:
-- **oracle-passed components** (harvested from prior builds — already tested, already beautiful),
-- **solved bug-classes** + their fixes (so a known failure mode is never re-debugged from scratch),
-- **winning design directions** per app-category, and **stack recipes** that reached a clean streak.
-
-A new run **retrieves and composes** proven blocks for anything that matches, and only builds
-net-new — so Forge gets faster *and* better every time it runs. Governance (must be designed, not
-hand-waved):
-- **Provenance + trust:** only artifacts that passed the full oracle (and ideally shipped) are
-  admitted; each entry records the run, the oracle scorecard, and a content hash.
-- **Staleness:** entries are version-pinned to their dependency set; a retrieved block is re-verified
-  in the new context before reuse (trust-but-verify — never assume a harvested block still passes).
-- **Storage:** a dedicated location (see §6) outside any single project, namespaced so private app
-  code never leaks between unrelated builds.
-- **Opt-out:** a run can be told to ignore the experience base (clean-room build).
+  At each integration boundary it also checks **intent drift** both ways: scope *creep* (code doing
+  things the spec didn't ask for) and scope *loss* (a requirement quietly dropped).
 
 Key invariant: **"main" is always green and always deployed.** Every milestone links a working app;
 green-lock means quality only ratchets up.
@@ -168,18 +156,19 @@ A "clean streak" = all seven layers green N consecutive times.
 |---|---|
 | **Static** | typecheck · lint · format · dependency audit · secret scan · dead-code |
 | **Tests** | unit + integration + e2e — driven by the **executable acceptance scenarios** (`acceptance.feature`, intent not implementation), validated by mutation testing, run under the determinism harness with flake quarantine; emits a **requirement-coverage map** |
-| **Runtime** | boots with zero console/network errors · real browser **drives every user story** (click/type/assert) · **persona drivers** (2–3 user types) · **adversarial break-it QA** (fuzz/abuse) |
+| **Runtime** | boots with zero console/network errors · real browser **drives every user story** (click/type/assert) · **adversarial break-it QA** (fuzz/abuse) |
 | **Quality** | aesthetic judge panel (**reference-anchored**) · accessibility (WCAG) · performance budget (Core Web Vitals) |
 | **Security** | static (secret scan, dep audit) **plus a red-team agent** that actively attempts auth bypass, injection, IDOR, and secret exfil against the *running* app |
-| **Desirability** | **product-sense judge** vs north-star · **fresh-eyes acceptance agent** (reads only `SPEC.md` + `acceptance.feature`, accepts as the end user) |
+| **Desirability** | **fresh-eyes acceptance agent** — reads only `SPEC.md` + `acceptance.feature` and accepts the app as the end user, walking it as 2–3 personas and judging against the north-star (product-sense + personas fold in here, not as separate layers) |
 | **Prod** | the entire oracle **re-run against the deployed URL** |
 
 ### Trustworthy green (the core integrity mechanism)
 The same intelligence writing code, tests, and pass/fail judgments is a circularity. Broken by:
 1. **Independent adversarial test author** — writes tests from `SPEC.md`, never from the
    implementation, so tests encode intent.
-2. **Mutation testing** — inject faults; confirm tests fail. Tests that don't catch injected bugs are
-   theater and are rejected.
+2. **Mutation testing (scoped)** — inject faults to confirm tests actually fail; run it on
+   critical-path/core-logic modules **once at hardening**, not app-wide every loop (whole-app mutation
+   per iteration is ruinously expensive). Tests that don't catch injected bugs are theater.
 3. **Determinism harness** — seeded RNG, frozen clock, mocked network boundaries — + **flake
    quarantine** so the loop never "repairs" something that was never broken.
 
@@ -187,10 +176,8 @@ The same intelligence writing code, tests, and pass/fail judgments is a circular
 The requirements in `SPEC.md` are expressed at intake as **executable Gherkin-style acceptance
 scenarios** (`acceptance.feature`). That one artifact then *is* the e2e suite, *is* the
 requirement-coverage map, *is* the fresh-eyes acceptance script — eliminating spec/test drift
-because intent and verification share a source. An **intent-drift detector** periodically re-derives
-"what does this app actually do?" purely from the current code and diffs it against the living spec;
-divergence (scope creep or scope loss) is flagged and corrected — catching silent drift over a long
-run.
+because intent and verification share a source. (Drift in the other direction — code diverging from
+the spec — is caught by the scope sentinel at each integration boundary; see §2.)
 
 ### Right-and-whole verification
 - **Requirement coverage:** every scenario in `acceptance.feature` maps to ≥1 passing flow; an
@@ -251,27 +238,29 @@ N identical judges, which collapse to one opinion.
 - **Worktree isolation** for parallel builders/branches.
 - **Living spec:** `acceptance.feature` is generated at intake and is the contract the test/coverage/
   fresh-eyes agents all consume — one file, not three drifting copies.
-- **Experience base storage:** a versioned store *outside* any single project (default
-  `~/.claude/forge/experience/`, namespaced by app-category), holding harvested components + their
-  oracle scorecards + content hashes + dependency pins. Retrieval is a query agent; admission happens
-  only on a shipped clean streak; every retrieved block is re-verified before reuse. A run flag
-  disables it for clean-room builds.
 
 ## 7. Non-goals (v1)
 
 - Non-web targets (mobile/desktop/CLI) — scope is web; the oracle is web-specific.
 - Mid-run blocking gates — interaction is walk-away by design; steering is non-blocking only.
 - A breadth-heavy tournament-of-whole-apps — search is layered+adaptive, not build-it-N-times.
+- **Cross-run experience base** — deferred to v2 (below). v1 builds every line fresh and verifies it
+  in context; the first-shot guarantee is stronger that way, and a harvested library is worthless
+  until many builds exist and risks a "poisoned-well" pattern propagating to all future builds.
+- **Live toggleable variations** in the delivered app — the report names alternatives considered
+  instead; shipping variants doubles oracle cost for those flows and bloats the inherited codebase.
+
+### Future (v2+)
+- **Cross-run experience base:** a versioned library of oracle-passed components / solved bug-classes
+  / winning patterns that compounds across builds. Real long-term value, but it needs provenance,
+  staleness, and privacy governance, plus a track record of builds to draw from — earn it only after
+  v1 proves the loop is tight and trustworthy.
 
 ## 8. Open questions (resolve during planning)
 
 - `N` for clean-streak consecutive passes (2? 3?) and the composite-score convergence threshold.
 - Default design-tournament N and architecture-candidate count.
 - Notification channel mechanics (how the user is pinged on a detached run).
-- Where the rolling status page is served from (preview deploy vs a local artifact).
+- Where the rolling preview is served from (preview deploy vs a local artifact).
 - Exact composite-score weights and per-category pass thresholds.
-- Experience-base admission bar (shipped vs merely-clean), retrieval matching strategy, and
-  re-verification depth for harvested blocks.
-- How two-way-door variations are implemented (feature-flag toggle in the delivered app) and how many
-  are offered (cap at 1–2 to avoid combinatorial blow-up).
-- Intent-drift detector cadence (every N integrations? per phase?).
+- Test-impact-analysis granularity for the incremental rolling oracle (per-route? per-component?).
