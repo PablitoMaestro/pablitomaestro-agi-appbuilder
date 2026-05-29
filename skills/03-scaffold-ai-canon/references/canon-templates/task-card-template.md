@@ -46,7 +46,7 @@ Other fields:
 > - [ ] <observable criterion 3 — e.g. "Duplicate email returns 409">
 > - [ ] Test coverage: unit @<path>, integration @<path>, e2e @<path> (or skip reason from whitelist)
 > - [ ] Verification gates pass: typecheck, lint, build, test, e2e
-> - [ ] Code-review skill ran on diff; frontend-design skill ran (if UI was touched)
+> - [ ] Simplify skill ran on diff; frontend-design skill ran (if UI was touched)
 
 ## Files (predicted)
 

@@ -67,7 +67,7 @@ If a tier is missing without a whitelisted skip reason, **report `verdict: issue
 
 #### b. DRY / over-engineering — MANDATORY
 
-**Invoke the `simplify` skill on the task's diff.** Apply its findings within the surgical budget (Step 6).
+**Invoke the `simplify` skill on the task's diff.** Apply its findings within the surgical budget (Step 6). **No `simplify` skill in your environment (e.g., Codex)?** Do the equivalent by hand — cut duplication, delete dead/speculative code, prefer the simpler construct; `simplify_ran: yes` means the pass happened either way.
 
 Manual checks beyond what `simplify` covers:
 - Grep for likely-duplicated helpers (date formatters, `cn`, factory functions, validators).

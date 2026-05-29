@@ -172,9 +172,11 @@ The skill reviews your UI work for visual quality, design-system adherence, acce
 
 If the task is purely backend (API routes with no UI, library code, scripts, configuration), skip this step and note `frontend_design_ran: skip (non-UI task)` in your report.
 
-### 9. Code review pass
+### 9. Simplify pass
 
-**Invoke the `simplify` skill on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
+**Invoke the `simplify` skill on your diff.** It reviews changed code for reuse, simplification, and efficiency, then applies the fixes. Address what it flags before marking the task done.
+
+**If your environment has no `simplify` skill (e.g., Codex), run the equivalent pass yourself:** re-read your diff and cut duplication (reuse existing helpers instead of adding new ones), delete dead/speculative code, and prefer the simpler construct. Same bar — `simplify_ran: yes` means the pass happened, by skill or by hand.
 
 **This is non-negotiable.** Reports with `simplify_ran: no` will be rejected and re-dispatched.
 
