@@ -2,6 +2,12 @@
 
 All notable changes to this plugin will be documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] — 2026-05-29
+
+### Fixed
+
+- **Workflow args propagation** (`forge` + `build-app-workflow`). A live smoke run surfaced that the `Workflow` runtime can hand the `args` global to a script as a **JSON string** rather than a parsed object (confirmed via a probe: `typeof args === 'string'`). The scripts assumed `const A = args || {}` was an object, so every parameter silently fell back to its default (e.g. `forge` ran with `designN` 6 instead of 2 and ignored `stopAfter`, making a bounded run unbounded). Both workflows now parse defensively: `const A = typeof args === 'string' ? JSON.parse(args) : (args || {})`. Added a regression test in `skills/forge/test/` that passes `args` as a JSON string and asserts the values take effect. This class of bug is invisible to the mock-agent harness (which injects `args` directly) — it only appears across the real launch boundary, which is exactly what the live smoke validated.
+
 ## [0.3.0] — 2026-05-29
 
 ### Added

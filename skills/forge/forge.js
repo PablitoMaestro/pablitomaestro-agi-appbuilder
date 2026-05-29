@@ -12,7 +12,9 @@ export const meta = {
   ],
 }
 
-const A = args || {}
+// The Workflow runtime may hand `args` through as a JSON STRING rather than a
+// parsed object — parse defensively so every arg below actually takes effect.
+const A = (() => { try { return typeof args === 'string' ? JSON.parse(args) : (args || {}) } catch (e) { return {} } })()
 
 // ── Resolved parameters (see docs/superpowers/plans/...forge...; all tunable) ─
 const CLEAN_STREAK_N = A.cleanStreakN || 2

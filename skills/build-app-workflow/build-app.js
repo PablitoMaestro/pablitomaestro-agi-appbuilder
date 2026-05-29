@@ -34,7 +34,9 @@ export const meta = {
 //   exact parts that were fragile because they ran in a fallible main loop.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const A = args || {}
+// The Workflow runtime may hand `args` through as a JSON STRING rather than a
+// parsed object — parse defensively so every arg below actually takes effect.
+const A = (() => { try { return typeof args === 'string' ? JSON.parse(args) : (args || {}) } catch (e) { return {} } })()
 const IDEA      = A.idea || ''
 const MODE      = A.gates === 'none' ? 'autonomous' : 'supervised'
 const GATES     = A.gates || 'default'                 // default | none | all

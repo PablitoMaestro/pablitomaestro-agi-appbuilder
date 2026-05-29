@@ -51,6 +51,26 @@ test('selectImpactedFlows returns only flows touching changed files', async () =
   assert.deepEqual(selectImpactedFlows(['cart.ts'], flows).map((f) => f.id), ['checkout'])
 })
 
+// ── Regression: the Workflow runtime can deliver `args` as a JSON STRING ──────
+// (confirmed via a live probe). The workflow must parse it, or every arg falls
+// back to defaults (the live-smoke bug: designN:2 → 6, runStamp ignored).
+test('args delivered as a JSON string are parsed and honored', async () => {
+  const labels = []
+  await runForge({
+    args: JSON.stringify({ runStamp: 't', designN: 3, startFrom: 'foundation', stopAfter: 'foundation' }),
+    mockAgent: (rec) => {
+      labels.push(rec.label)
+      if (rec.label === 'detect') return { entry_phase: 'foundation', reason: 'o' }
+      if (rec.label.startsWith('design-') && rec.label !== 'design-pick') return { file: 'd.html', concept: 'c' }
+      if (rec.label === 'design-pick') return { winner: 'd.html', rationale: 'r' }
+      if (rec.label === 'foundation') return { boots_green: true, tracer_green: true, units: [] }
+      return {}
+    },
+  })
+  const designs = labels.filter((l) => l.startsWith('design-') && l !== 'design-pick')
+  assert.equal(designs.length, 3, 'designN:3 from a stringified args object must be honored (not the default 6)')
+})
+
 // ── Task 4: schemas ───────────────────────────────────────────────────────────
 test('all schemas are well-formed objects with type+properties+required', async () => {
   const { schemas } = await internals()
