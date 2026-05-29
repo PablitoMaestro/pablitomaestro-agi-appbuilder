@@ -92,7 +92,8 @@ const SCHEMAS = {
     },
     required: ['boots_green', 'tracer_green', 'units'],
   },
-  BUILD: { type: 'object', properties: { unit_id: { type: 'string' }, status: { type: 'string', enum: ['green', 'stalled', 'blocked'] }, files_changed: { type: 'array', items: { type: 'string' } }, flows_added: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, touches: { type: 'array', items: { type: 'string' } } }, required: ['id'] } }, repair_attempts: { type: 'number' }, summary: { type: 'string' } }, required: ['unit_id', 'status', 'files_changed', 'summary'] },
+  BUILD: { type: 'object', properties: { unit_id: { type: 'string' }, status: { type: 'string', enum: ['green', 'stalled', 'blocked'] }, branch: { type: 'string' }, files_changed: { type: 'array', items: { type: 'string' } }, flows_added: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, touches: { type: 'array', items: { type: 'string' } } }, required: ['id'] } }, repair_attempts: { type: 'number' }, summary: { type: 'string' } }, required: ['unit_id', 'status', 'files_changed', 'summary'] },
+  MERGE: { type: 'object', properties: { merged: { type: 'array', items: { type: 'object', properties: { unit_id: { type: 'string' } }, required: ['unit_id'] } }, halted: { type: 'boolean' }, halt_reason: { type: 'string' } }, required: ['merged', 'halted'] },
   ORACLE: { type: 'object', properties: { all_green: { type: 'boolean' }, scores: { type: 'object', properties: { function: { type: 'number' }, desirability: { type: 'number' }, beauty: { type: 'number' }, a11y: { type: 'number' }, perf: { type: 'number' }, security: { type: 'number' } }, required: ['function', 'desirability', 'beauty', 'a11y', 'perf', 'security'] }, failures: { type: 'array', items: { type: 'string' } }, requirement_coverage: { type: 'object', properties: { covered: { type: 'number' }, total: { type: 'number' }, gaps: { type: 'array', items: { type: 'string' } } }, required: ['covered', 'total'] } }, required: ['all_green', 'scores'] },
   REPAIR: { type: 'object', properties: { fixed: { type: 'boolean' }, addressed: { type: 'array', items: { type: 'string' } }, files_changed: { type: 'array', items: { type: 'string' } } }, required: ['fixed', 'files_changed'] },
   DEPLOY: { type: 'object', properties: { url: { type: 'string' }, prod_oracle_green: { type: 'boolean' }, failures: { type: 'array', items: { type: 'string' } } }, required: ['prod_oracle_green'] },
@@ -140,7 +141,7 @@ async function foundation() {
 }
 
 function builderPrompt(u) {
-  return p(`unit builder: ${u.id} — ${u.title}`, `Build ONLY unit ${u.id} in your own worktree off main. Follow TDD; write tests adversarially from ${FEATURE} (intent, not your code). Predicted files: ${(u.files_predicted || []).join(', ') || '(infer)'}. Derive PORT/DB_SCHEMA from the branch name. Run the unit's oracle slice (build/types/lint/unit/integration/e2e + browser-drive its flow).${u.touches_ui ? ' Run a frontend-design pass.' : ''} Integrate to main only when green; record each flow it adds as a green-lock transcript (id + the routes/modules it touches). Return BUILD schema (status green|stalled|blocked, files_changed, flows_added).`)
+  return p(`unit builder: ${u.id} — ${u.title}`, `Build ONLY unit ${u.id} in your own worktree on branch feature/forge-${u.id} (off main). Follow TDD; write tests adversarially from ${FEATURE} (intent, not your code). Predicted files: ${(u.files_predicted || []).join(', ') || '(infer)'}. Derive PORT/DB_SCHEMA from the branch name. Run the unit's oracle slice (build/types/lint/unit/integration/e2e + browser-drive its flow).${u.touches_ui ? ' Run a frontend-design pass.' : ''} Record each flow it adds as a green-lock transcript (id + the routes/modules it touches). When green, PUSH your branch — do NOT merge to main yourself (the orchestrator's merge train lands branches serially to avoid races). Return BUILD schema (status green|stalled|blocked, branch, files_changed, flows_added).`)
 }
 
 async function buildPhase(units, greenFlows) {
@@ -158,7 +159,17 @@ async function buildPhase(units, greenFlows) {
       )
       if (alt) Object.assign(r, alt)
     }
-    // Incremental rolling oracle on impacted flows + a cheap whole-app smoke.
+    // Serial merge train: land green branches in dependency order so cohort-mates
+    // never race on main (builders push but do NOT self-merge).
+    const greenTasks = mergeOrder(cohort.filter((c) => results.find((r) => r.unit_id === c.id && r.status === 'green')))
+    if (greenTasks.length) {
+      const train = await agent(
+        p('merge train', `Land these green unit branches into main ONE AT A TIME, in this exact order (dependencies first) — never concurrently:\n${greenTasks.map((t) => `- ${t.id}: feature/forge-${t.id}`).join('\n')}\nFor each: fast-forward/squash-merge to main; if it conflicts, rebase that branch and retry; after each merge confirm main still boots. If a merge can't land (failing check), HALT (do not land later branches) and report halted:true with the reason. Then \`git checkout main && git pull\` so the next cohort forks from updated main. Delete merged branches. Return MERGE schema.`),
+        { label: `merge:${cohort.map((c) => c.id).join('-')}`, phase: 'Build', schema: SCHEMAS.MERGE }
+      )
+      if (train && train.halted) throw new Error(`merge-train halted in build cohort: ${train.halt_reason || 'check failed'}`)
+    }
+    // Incremental rolling oracle on impacted flows + a cheap whole-app smoke (runs on integrated main).
     const changed = results.flatMap((r) => r.files_changed || [])
     for (const r of results) greenFlows.push(...(r.flows_added || []))
     const impacted = selectImpactedFlows(changed, greenFlows)

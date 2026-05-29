@@ -112,8 +112,11 @@ channel.
 
 ### Phase 2 — Continuous build (depth + adaptive)
 - Decompose remaining work into units (features/screens).
-- Each unit: **build → verify-its-slice → repair** loop in an isolated worktree; integrates **only
-  when green**.
+- Each unit: **build → verify-its-slice → repair** loop in an isolated worktree; when green it
+  **pushes its branch** (does NOT self-merge).
+- A **serial merge-train** lands the cohort's green branches into `main` one at a time in dependency
+  order — so parallel cohort-mates never race on `main` (mirrors `build-app`'s merge-train). A branch
+  that can't land halts the train rather than corrupting `main`.
 - After every integration, an **incremental rolling oracle** re-drives only the green-lock flows the
   change can affect (test-impact analysis) + a cheap whole-app smoke — a new feature cannot silently
   break an old one, *without* an O(units×flows) browser-run explosion. The full replay of every

@@ -113,14 +113,37 @@ test('build dispatches one builder per unit + a rolling oracle', async () => {
         { id: '1', title: 'a', files_predicted: ['a.ts'], touches_ui: true },
         { id: '2', title: 'b', files_predicted: ['b.ts'] },
       ] }
-      if (rec.label.startsWith('build:')) return { unit_id: rec.label.split(':')[1], status: 'green', files_changed: ['x.ts'], flows_added: [{ id: 'f', touches: ['x.ts'] }], summary: 's' }
+      if (rec.label.startsWith('build:')) return { unit_id: rec.label.split(':')[1], status: 'green', branch: 'feature/forge-' + rec.label.split(':')[1], files_changed: ['x.ts'], flows_added: [{ id: 'f', touches: ['x.ts'] }], summary: 's' }
+      if (rec.label.startsWith('merge:')) return { merged: [{ unit_id: '1' }, { unit_id: '2' }], halted: false }
       if (rec.label.startsWith('rolling:')) return { all_green: true, scores: GREEN }
       return {}
     },
   })
   assert.ok(labels.includes('build:1'))
   assert.ok(labels.includes('build:2'))
+  assert.ok(labels.some((l) => l.startsWith('merge:')), 'a merge-train dispatch lands the cohort')
   assert.ok(labels.some((l) => l.startsWith('rolling:')))
+})
+
+test('merge train lists branches in dependency order (deps first)', async () => {
+  const { dispatches } = await runForge({
+    args: { runStamp: 't', startFrom: 'build', stopAfter: 'build' },
+    mockAgent: (rec) => {
+      if (rec.label === 'detect') return { entry_phase: 'build', reason: 'o' }
+      if (rec.label === 'foundation') return { boots_green: true, tracer_green: true, units: [
+        { id: '2', title: 'b', files_predicted: ['b.ts'], depends_on: ['1'] },
+        { id: '1', title: 'a', files_predicted: ['a.ts'] },
+      ] }
+      if (rec.label.startsWith('build:')) { const id = rec.label.split(':')[1]; return { unit_id: id, status: 'green', branch: 'feature/forge-' + id, files_changed: [id + '.ts'], summary: 's' } }
+      if (rec.label.startsWith('merge:')) return { merged: [], halted: false }
+      if (rec.label.startsWith('rolling:')) return { all_green: true, scores: GREEN }
+      return {}
+    },
+  })
+  const merge = dispatches.find((d) => d.label && d.label.startsWith('merge:'))
+  assert.ok(merge, 'merge-train dispatched')
+  // units 1 and 2 are file-disjoint → same cohort; 2 depends_on 1 → 1 listed first
+  assert.ok(merge.prompt.indexOf('feature/forge-1') < merge.prompt.indexOf('feature/forge-2'))
 })
 
 test('builders request worktree isolation', async () => {

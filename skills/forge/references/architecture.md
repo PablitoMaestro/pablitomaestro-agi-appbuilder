@@ -12,8 +12,9 @@ first-shot. Canonical script: `skills/forge/forge.js` (the `forge` skill copies 
 Detect      resume point from on-disk green state (skip when fresh)
 Foundation  design tournament (DESIGN_N ∥ → judge) + architecture + scaffold
             + TRACER BULLET (north-star flow end-to-end, deployed, verified) → first milestone
-Build       decompose → per file-disjoint cohort: builders ∥ (worktree-isolated) →
-            adaptive branch on stall → INCREMENTAL rolling oracle (impacted flows + smoke)
+Build       decompose → per file-disjoint cohort: builders ∥ (worktree-isolated, push branches) →
+            adaptive branch on stall → SERIAL merge-train (lands branches in dependency order,
+            one at a time — no races on main) → INCREMENTAL rolling oracle (impacted flows + smoke)
 Harden      full 7-layer oracle, loop until CLEAN_STREAK_N consecutive greens (repairs reset
             the streak) → beauty loop governed by the convergence brake
 Deploy      deploy (if creds) + RE-RUN the full oracle against the live URL (SSR/edge/env breakage)
