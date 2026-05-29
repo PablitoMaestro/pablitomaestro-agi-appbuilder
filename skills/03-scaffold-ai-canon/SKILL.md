@@ -59,11 +59,11 @@ If any is missing, stop and report concretely: "Need `.ai/PRD.md` + design HTMLs
 **Why two design tasks (1.1 + 1.2) instead of one:**
 - **Audit trail.** Pick is a decision; token distillation is execution. Different decisions deserve different cards.
 - **Adjustments.** The pick subagent may propose small adjustments to the chosen HTML (e.g., "design-01 picked, but warm the orange `#FF8A00` → `#FF8500` for slightly higher contrast"). Those adjustments get applied by the design.md subagent. One agent doing both invites it to silently change the design without flagging.
-- **Same lifecycle as everything else.** Pick + distillation flow through standard executor (worktree → card → code review pass → PR → merge) — no inline orchestrator decisions.
+- **Same lifecycle as everything else.** Pick + distillation flow through standard executor (worktree → card → simplify pass → PR → merge) — no inline orchestrator decisions.
 
 **Why design tasks (1.1 + 1.2) come BEFORE database (1.3):** Design tokens inform component-level Definition of Done (e.g., responsive DoD, accessibility floor) and sometimes the schema needs to support theme/preference state surfaced by the design. Picking before schema means schema is informed; picking after means re-work risk.
 
-**Why drop database-architecture from scaffold:** schema design is too important to share an agent with 5 other docs. Cramming it in produces shallow tables. As a Phase 1 task it gets a dedicated agent with full context, full lifecycle (worktree, code-review, PR), and direct feedback from the early data tasks (1.5 migrations, 1.6 types) that follow in the same wave.
+**Why drop database-architecture from scaffold:** schema design is too important to share an agent with 5 other docs. Cramming it in produces shallow tables. As a Phase 1 task it gets a dedicated agent with full context, full lifecycle (worktree, simplify, PR), and direct feedback from the early data tasks (1.5 migrations, 1.6 types) that follow in the same wave.
 
 ## Phase 2 — Dispatch order
 

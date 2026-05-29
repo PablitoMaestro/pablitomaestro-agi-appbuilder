@@ -6,7 +6,7 @@ This is the lifecycle each subagent must follow. The orchestrator passes this ve
 
 ## Your Role as Subagent
 
-You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end up to (and including) opening the PR: refine Acceptance criteria → Definition of Done in the card, code, verification, code review pass, frontend-design pass (if UI), commit, push, `gh pr create`. **You stop at `gh pr create`. You do NOT merge the PR. You do NOT remove your worktree.** The orchestrator owns the merge train (`gh pr merge --auto --squash --delete-branch`) and worktree cleanup after merge confirmation — that's where dependency ordering, CI gating, and broken-main protection live. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task. You do not bundle multiple tasks.
+You are dispatched to execute **exactly ONE task** from a plan. Implement it end-to-end up to (and including) opening the PR: refine Acceptance criteria → Definition of Done in the card, code, verification, simplify pass, frontend-design pass (if UI), commit, push, `gh pr create`. **You stop at `gh pr create`. You do NOT merge the PR. You do NOT remove your worktree.** The orchestrator owns the merge train (`gh pr merge --auto --squash --delete-branch`) and worktree cleanup after merge confirmation — that's where dependency ordering, CI gating, and broken-main protection live. When done, emit a structured report and exit. You do not orchestrate other subagents. You do not pick the next task. You do not bundle multiple tasks.
 
 ## Lifecycle — All 13 Steps
 
@@ -90,7 +90,7 @@ Open `<cards-dir>/<id>.md`. Inside the `## Acceptance criteria` section you'll f
 - Reference concrete file paths and test specs (this is the value of fresh context — you can see what the code actually wants)
 - Cover the test-coverage contract: list which unit / integration / e2e files you'll write (or use a whitelisted skip reason)
 - Include a final bullet for verification gates (typecheck, lint, build, test, e2e)
-- Include a final bullet for the required skill passes (code-review, frontend-design if UI)
+- Include a final bullet for the required skill passes (simplify, frontend-design if UI)
 
 **Constraints on your DoD bullets:**
 - Must satisfy the Scaffolder intent. If you think you can't, or if a different valid interpretation exists, stop here and report `pr_state: needs_human_review` with the divergence — don't ship a re-scoped task silently.
@@ -166,7 +166,7 @@ For UI work, also open the feature in a browser — pick the lightest browser pr
 
 ### 8. Frontend-design pass (if UI was touched)
 
-**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke the `frontend-design` skill BEFORE the code review pass.**
+**If your diff touches `.tsx`, `.jsx`, `.css`, `.scss`, or `.html` files, you MUST invoke the `frontend-design` skill BEFORE the simplify pass.**
 
 The skill reviews your UI work for visual quality, design-system adherence, accessibility, and modern patterns. Apply its suggestions where they don't drift from the task's acceptance criteria.
 
@@ -174,9 +174,9 @@ If the task is purely backend (API routes with no UI, library code, scripts, con
 
 ### 9. Code review pass
 
-**Invoke the `code-review` skill on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
+**Invoke the `simplify` skill on your diff.** The skill reviews changed code for reuse, quality, and efficiency. Fix what it flags before marking the task done.
 
-**This is non-negotiable.** Reports with `code_review_ran: no` will be rejected and re-dispatched.
+**This is non-negotiable.** Reports with `simplify_ran: no` will be rejected and re-dispatched.
 
 ### 10. Update statuses + fill the per-task card
 
@@ -197,7 +197,7 @@ Three artifacts to update. **Remember: you do NOT set `[x]` — that's the orche
 
 **Your part of the contract is complete when ALL of these hold (orchestrator promotes to `[x]` after confirmed merge):**
 - All three test tiers written and passing (or formally skipped with documented justification)
-- `code-review` skill ran on the diff
+- `simplify` skill ran on the diff
 - `frontend-design` skill ran (if UI was touched)
 - Card has filled Acceptance criteria → Definition of Done bullets + Files (actual) + Implementation log + Changelog
 - Browser check passed (UI tasks)
@@ -278,7 +278,7 @@ tests_skipped_with_reason: <"none" | "unit: <reason>; integration: <reason>; e2e
 gates: typecheck=<pass|fail|skip> lint=<pass|fail|skip> build=<pass|fail|skip> unit=<pass|fail|skip> integration=<pass|fail|skip> e2e=<pass|fail|skip>
 
 dof_filled: yes | no                          # Definition of Done block inside Acceptance criteria has real bullets, not placeholders
-code_review_ran: yes | no
+simplify_ran: yes | no
 frontend_design_ran: yes | no | skip
 browser_checked: yes | no | n/a (<tool>)
 card_filled: yes | no                         # Files (actual), Implementation log, Changelog all filled
@@ -289,7 +289,7 @@ next_hint: <optional — if you spotted a downstream task that's now unblocked o
 === END REPORT ===
 ```
 
-`status: done` means your part of the contract is met (code committed, tests pass, code-review ran, card filled, DoD refined, PR opened with `pr_state: ready_to_merge`). It does NOT mean the PR is merged — that's the orchestrator's call after the merge train. Do not report `status: done` with `pr_state: not_opened`.
+`status: done` means your part of the contract is met (code committed, tests pass, simplify ran, card filled, DoD refined, PR opened with `pr_state: ready_to_merge`). It does NOT mean the PR is merged — that's the orchestrator's call after the merge train. Do not report `status: done` with `pr_state: not_opened`.
 
 Keep `summary` and `issues` decision-grade. The orchestrator uses them to decide what to dispatch next; verbose narration wastes its context.
 
@@ -301,7 +301,7 @@ Keep `summary` and `issues` decision-grade. The orchestrator uses them to decide
 - **Don't remove your worktree.** Orchestrator removes it after merge train confirms merge. If you remove it early, the merge train has nothing to clean up but a recovery from a half-deleted state is brittle.
 - **Don't claim `status: done` with `pr_state: not_opened`.** The PR must be open for the merge train to pick it up.
 - **Don't skip the DoD refinement (Step 5a).** `dof_filled: no` will be rejected. The Scaffolder intent block is not your contract — your refined Definition of Done bullets are.
-- **Don't skip the code review pass.** `code_review_ran: no` will be rejected.
+- **Don't skip the simplify pass.** `simplify_ran: no` will be rejected.
 - **Don't skip the frontend-design pass for UI work.** If your diff touches `.tsx`/`.css`, the skill runs. No exceptions for "small changes".
 - **Don't claim `done` with an empty card.** The card's Acceptance criteria → DoD / Implementation log / Files (actual) / Changelog sections are part of the deliverable.
 - **Don't blindly re-run after a failure.** If verification fails, fix the underlying cause. If you can't, report `status: failed` with the specific error in `issues`.
@@ -321,6 +321,6 @@ If you spot something genuinely worth fixing in another task's surface, mention 
 ## Skill invocation summary (so you don't forget)
 
 - Step 8 — `frontend-design` skill — only if your diff touches UI files.
-- Step 9 — `code-review` skill — always, on every task, before commit. Non-negotiable.
+- Step 9 — `simplify` skill — always, on every task, before commit. Non-negotiable.
 
 These are the only two skill invocations expected from you. The orchestrator handles all others, including the merge train (`gh pr merge --auto`) after you exit.

@@ -1,6 +1,6 @@
 {
   "name": "autonomous-appbuilder",
-  "description": "Take any web idea or partially-completed repo through PRD → design exploration → scaffold → env bootstrap → autonomous execution → optional review → smoke test, until a production-ready app runs locally. Seven composable skills with strict contracts (worktrees, PR-merge-to-main, 3-tier tests, code review pass). Cross-tool: works in Codex and Claude Code.",
+  "description": "Take any web idea or partially-completed repo through PRD → design exploration → scaffold → env bootstrap → autonomous execution → optional review → smoke test, until a production-ready app runs locally. Seven composable skills with strict contracts (worktrees, PR-merge-to-main, 3-tier tests, simplify pass). Cross-tool: works in Codex and Claude Code.",
   "version": "0.1.0",
   "author": {
     "name": "PablitoMaestro"

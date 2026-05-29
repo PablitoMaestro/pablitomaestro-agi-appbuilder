@@ -5,7 +5,7 @@ description: Execute one task or every remaining task from a markdown checklist 
 
 # Plan Executor
 
-> **Invocation contract:** This skill is `05-plan-executor` — typically invoked by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the working-copy isolation, the per-task card lifecycle (Acceptance criteria refined from scaffolder intent → Definition of Done → Implementation), the test-coverage contract, and the **merge train** (subagents open PRs; the orchestrator merges them to `main` via `gh pr merge --auto`). Bypassing it means subagents that don't write tests, don't invoke the `code-review` skill, self-merge without CI gating — i.e., a broken audit trail.
+> **Invocation contract:** This skill is `05-plan-executor` — typically invoked by `00-build-app` at Phase 5, but also standalone. The caller MUST NOT dispatch page-builder or task-implementing subagents directly from main context. This skill owns the cohort loop, the working-copy isolation, the per-task card lifecycle (Acceptance criteria refined from scaffolder intent → Definition of Done → Implementation), the test-coverage contract, and the **merge train** (subagents open PRs; the orchestrator merges them to `main` via `gh pr merge --auto`). Bypassing it means subagents that don't write tests, don't invoke the `simplify` skill, self-merge without CI gating — i.e., a broken audit trail.
 
 Drive a markdown-checklist implementation plan forward in two modes:
 
@@ -67,7 +67,7 @@ Why this split: at scale (20+ PRs), subagent self-merge races past CI, breaks me
 The lifecycle is hard-wired:
 
 ```
-SUBAGENT     : worktree off main → branch → write DoD → implement → verify → code review pass → push → gh pr create → report ready_to_merge → exit
+SUBAGENT     : worktree off main → branch → write DoD → implement → verify → simplify pass → push → gh pr create → report ready_to_merge → exit
 ORCHESTRATOR : collect reports → sort by Waves graph → gh pr merge --auto --squash --delete-branch per PR → wait for confirmed merge → remove the subagent's worktree
 ```
 
@@ -116,7 +116,7 @@ Reject the report (and re-dispatch the task) when any of these hold:
 | `tests_written.integration` is missing or zero AND no skip reason | Agent shipped boundary code without integration tests | Re-dispatch: "Write integration tests for the boundaries in `<files>`. See subagent-prompt Step 6b." |
 | `tests_written.e2e` is zero AND no skip reason | Agent shipped a user-visible feature without an e2e | Re-dispatch: "Write at least one e2e spec validating the card's Acceptance criteria. See subagent-prompt Step 6c." |
 | `gates.unit`, `gates.integration`, or `gates.e2e` is `fail` | Tests are present but failing | Re-dispatch: "Tests fail — fix the underlying code or test, do not skip the test to ship." |
-| `code_review_ran: no` | Mandatory pass skipped | Re-dispatch with `code-review` reminder |
+| `simplify_ran: no` | Mandatory pass skipped | Re-dispatch with `simplify` reminder |
 | `frontend_design_ran: no` AND task touched UI files | Mandatory UI pass skipped | Re-dispatch with `frontend-design:frontend-design` reminder |
 | `pr_state: not_opened` (or missing PR URL) | Subagent didn't reach `gh pr create` | Re-dispatch: "Reach `gh pr create` — orchestrator owns merge, but you own the PR." |
 | `pr_state: needs_human_review` | Subagent flagged divergence between Intent and DoD, or hit a policy block | Surface to user; do NOT auto-merge |
@@ -160,7 +160,7 @@ If the plan has NO Waves table, you stop and ask `03-scaffold-ai-canon` to add o
 - ❌ Bundle 2+ task IDs into one agent dispatch
 - ❌ Dispatch parallel agents into the same working tree
 - ❌ Mark a task `[c]` or `[x]` if its card lacks Acceptance criteria → Definition of Done bullets / Implementation / Tests / Files (actual) / Changelog
-- ❌ Skip the code review pass before commit (every subagent invokes the `code-review` skill on its diff)
+- ❌ Skip the simplify pass before commit (every subagent invokes the `simplify` skill on its diff)
 - ❌ Skip the frontend-design pass for any task with `.tsx`/`.jsx`/`.css` changes (every UI subagent invokes the `frontend-design` skill before commit)
 - ❌ Let subagents self-merge. PR opens belong to the subagent; merges belong to the orchestrator's merge train (`gh pr merge --auto --squash --delete-branch` in dependency order)
 - ❌ Park branches indefinitely — the merge train runs every cohort
@@ -291,7 +291,7 @@ Dispatch the cohort in parallel — one subagent per task, fresh context each, i
 7. Any sequencing constraint ("wait for task 3.4's PR to merge before pushing — your prereq").
 8. The detected project conventions from Step 3 (package manager, verification commands, gitignored env files).
 9. **Required skills the subagent MUST invoke during its lifecycle:**
-   - `code-review` — runs on diff before commit. NON-NEGOTIABLE.
+   - `simplify` — runs on diff before commit. NON-NEGOTIABLE.
    - `frontend-design` — runs after implementation if the task touches `.tsx`/`.jsx`/`.css`/`.scss`. The subagent decides based on its own diff.
 10. **Reminder that the subagent stops at `gh pr create`** — the orchestrator runs the merge train in Step 6.5; the subagent does NOT self-merge and does NOT remove its working copy (orchestrator cleans up after confirmed merge).
 11. Any user override from the original request (e.g. "skip frontend tasks", "dry run — do not commit").
@@ -303,7 +303,7 @@ Each subagent ends with a structured `=== SUBAGENT REPORT ===` block (format in 
 Apply the **Test-coverage contract** hard checks (see contract section above) plus:
 - `pr_state: ready_to_merge` is required for the merge train to pick up the PR.
 - `dof_filled: yes` is required (Definition of Done block inside Acceptance criteria was written before code).
-- `code_review_ran: yes` is required.
+- `simplify_ran: yes` is required.
 - `frontend_design_ran: yes` is required IF the task touched UI files.
 - `card_filled: yes` is required (Implementation, Files actual, Tests with 3 sub-sections, Changelog).
 - `tests_written.unit + integration + e2e` totals must be ≥3 (or the corresponding skip reasons present from the whitelist).
@@ -346,7 +346,7 @@ Commit this log directly on the integration branch (no PR — it's a main-agent 
 - **`status: blocked` on a prereq** → launch the prereq first, then retry the blocked task.
 - **`status: failed` on a task bug** → re-dispatch with a pointer to the specific failure. Do not blindly re-run the same prompt.
 - **`status: failed` on a genuinely impossible requirement** → skip with written justification in the task card / plan row. Only after a real attempt.
-- **Compliance failure** (no code-review, no frontend-design, no DoD bullets, no card fill, no PR open) → re-dispatch with explicit reminder. Do not paper over it.
+- **Compliance failure** (no simplify, no frontend-design, no DoD bullets, no card fill, no PR open) → re-dispatch with explicit reminder. Do not paper over it.
 - **Merge-train failure** (PR conflict, CI failure, branch protection) → see Step 6.5 — rebase-only micro-subagent for conflicts; halt on CI failure or human-review requirement.
 
 ## Step 9 — Loop wave-by-wave
@@ -375,14 +375,14 @@ When the user named exactly one task, skip the orchestration loop and execute it
 1. **Build full context up front, in parallel.** Read in one batch (parallel tool calls): the task card (`<cards-dir>/<id>.md`), the plan file, `CLAUDE.md` / `AGENTS.md`, plus any `.ai/*.md` the task or repo guidelines reference (PRD, design, schema, env strategy, tech stack). Don't read serially.
 2. **Prerequisite handling — warn and ASK, don't auto-block.** If the task lists prereqs that aren't yet `[x]`, surface them to the user and ask whether to proceed anyway. Single-task mode is often used precisely to push past a prereq the user has decided to defer; respect their judgment.
 3. **Worktree decision — explain your call.** Default: new worktree if the task touches source code. Exception: pure documentation/planning tasks (only `.ai/*.md`, `docs/*.md`, README updates) can stay on the current branch. State your reasoning either way before starting work.
-4. **Run the lifecycle.** Follow `references/subagent-prompt.md` steps 2 (bootstrap) → 12 (commit/push/PR-open) yourself, then **run your own merge step** since there's no orchestrator merge train to defer to — `gh pr merge --auto --squash --delete-branch <pr>` after `gh pr create`, wait for confirmed merge, then remove the worktree. The whole document applies — DoD-first card fill, verification, code review pass, frontend-design pass (if UI), status updates, planning-doc upkeep.
+4. **Run the lifecycle.** Follow `references/subagent-prompt.md` steps 2 (bootstrap) → 12 (commit/push/PR-open) yourself, then **run your own merge step** since there's no orchestrator merge train to defer to — `gh pr merge --auto --squash --delete-branch <pr>` after `gh pr create`, wait for confirmed merge, then remove the worktree. The whole document applies — DoD-first card fill, verification, simplify pass, frontend-design pass (if UI), status updates, planning-doc upkeep.
 5. **No `=== SUBAGENT REPORT ===` block.** That format exists so the orchestrator can parse a returning subagent. In Mode B there's no orchestrator parsing your output — give the user a normal end-of-turn summary instead: what shipped, key decisions, anything they should verify.
 
 The findings log (Step 7) is **orchestration-only**. Don't write to `.ai/agent-logs/findings-*.md` from single-task mode — but DO update the per-task card.
 
 ## DRY — Non-negotiable
 
-- Every subagent invokes the `code-review` skill on its diff before opening the PR.
+- Every subagent invokes the `simplify` skill on its diff before opening the PR.
 - Every UI-touching subagent invokes the `frontend-design` skill after implementation.
 - The orchestrator's disjoint-set check (Step 4) prevents most overlapping-files collisions before dispatch — but when cards are imprecise and overlap slips through, call it out in each assignment so subagents coordinate via imports rather than copy-paste.
 - If a report shows a subagent created a helper that already exists elsewhere, demand a follow-up dedup **before pushing the PR through the merge train**. The merge train is the integration gate; dedup is part of the integration check, not a post-merge cleanup.
@@ -403,4 +403,4 @@ The user may include overrides with the request. Pass these into every subagent'
 - `"dry run"` — subagents follow the lifecycle but stop before commit/push/PR; orchestrator skips the merge train.
 - `"hold merge train"` — subagents push PRs as normal, but orchestrator does NOT run `gh pr merge --auto`. Leaves a review queue for the user.
 
-If an override conflicts with a hard rule (e.g. "disable code review pass"), flag it to the user and ask before proceeding.
+If an override conflicts with a hard rule (e.g. "disable simplify pass"), flag it to the user and ask before proceeding.
