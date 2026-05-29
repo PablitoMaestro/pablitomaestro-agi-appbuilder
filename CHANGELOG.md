@@ -2,7 +2,11 @@
 
 All notable changes to this plugin will be documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] — 2026-05-29
+
+### Added
+
+- `build-app-workflow` skill — bundles a deterministic **Workflow** (`skills/build-app-workflow/build-app.js`) that runs the same seven phases as `00-build-app` but with the orchestration expressed as code instead of a main-loop agent. Because a workflow script can only call `agent()` (never write artifacts inline), it structurally eliminates the inline-drift failure mode that `00-build-app`'s Compliance Contract + Red-flags table + Step-6 self-audit exist to guard against. It also adds schema-validated subagent reports (no `=== SUBAGENT REPORT ===` text parsing), worktree-isolated parallel builders, an **adversarial verifier before every merge**, a code-owned dependency-ordered merge train, and journal-based resume. Plugins can't register workflows directly, so the skill copies the bundled script into the project's `.claude/workflows/` on first use, then runs tool-preflight + the interview (a workflow can't prompt mid-run) and launches it — supervised (phase-by-phase via `stopAfterPhase` + `resumeFromRunId`) or autonomous (`gates=none`). Complements `00-build-app`; does not replace it. Architecture + args reference in `skills/build-app-workflow/references/architecture.md`.
 
 ### Changed
 

@@ -17,6 +17,12 @@ The seven skills in this directory compose into the `/00-build-app` orchestrator
 | 6 | [`06-plan-reviewer`](./06-plan-reviewer/SKILL.md) | Per-`[x]`-task audit subagents, coverage check, surgical fixes | `00-build-app` Phase 6 (opt-in) |
 | 7 | [`07-smoke-test-app`](./07-smoke-test-app/SKILL.md) | 4 narrow gates: dev boots, hydrates, auth round-trips, golden CRUD round-trips | `00-build-app` Phase 7 |
 
+## Deterministic Workflow variant (Claude Code only)
+
+| Skill | What it owns | Relationship |
+|-------|--------------|--------------|
+| [`build-app-workflow`](./build-app-workflow/SKILL.md) | Bundles a [Workflow](./build-app-workflow/build-app.js) that runs all seven phases as deterministic code (schema-validated reports, worktree-isolated builders, adversarial verify-before-merge, code-owned merge train, journal resume). Bootstraps the script into the project's `.claude/workflows/`, runs tool-preflight + the interview, then launches it. | **Alternative orchestrator** to `00-build-app`. Reuses the seven leaf skills as agent payloads; replaces only the main-loop orchestration. Architecture + rationale: [`references/architecture.md`](./build-app-workflow/references/architecture.md). |
+
 ## Universal contracts (shared across all skills)
 
 These rules apply to every skill in the pipeline. Each skill restates the parts relevant to it; the canonical statement is here.

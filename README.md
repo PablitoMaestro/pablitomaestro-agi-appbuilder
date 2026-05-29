@@ -19,6 +19,12 @@ Seven composable skills, each individually invocable:
 | 6 | `06-plan-reviewer` | Per-`[x]`-task audit subagents, coverage check, surgical fixes |
 | 7 | `07-smoke-test-app` | 4 narrow gates: dev boots, hydrates, auth round-trips, golden CRUD round-trips |
 
+Plus a **deterministic Workflow variant** (Claude Code only):
+
+| Skill | Owns |
+|---|---|
+| `build-app-workflow` | Bundles a [Workflow](skills/build-app-workflow/build-app.js) that runs all seven phases as code — schema-validated reports, worktree-isolated builders, adversarial verify-before-merge, code-owned merge train, journal resume. Bootstraps the script into `.claude/workflows/`, runs preflight + the interview, then launches it. An alternative orchestrator to `00-build-app`; reuses the seven leaf skills as agent payloads. |
+
 Plus two slash commands: `/00-git-push`, `/00-git-merge-PR`.
 
 ## Universal contracts (cross-platform)
