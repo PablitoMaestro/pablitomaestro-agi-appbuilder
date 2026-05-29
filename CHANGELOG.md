@@ -2,6 +2,12 @@
 
 All notable changes to this plugin will be documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] — 2026-05-29
+
+### Added
+
+- `forge` skill — a second, clean-slate **Workflow** (`skills/forge/forge.js`) for a *walk-away* autonomous web-app build: one excellent pre-launch intake (react-don't-author spec + Gherkin `acceptance.feature` + clickable prototype + effort ceiling + one sign-off), then it runs detached for hours/days through a **continuous closed verification loop** and hands back a deployed app with courtroom-grade proof it works first-shot. Differs from `build-app`/`00-build-app` in contract, not destination: verification wraps every unit of work (a 7-layer oracle — static, tests, runtime, quality, security/red-team, desirability/fresh-eyes, prod — drives every flow until a clean streak of `N`), with a tracer-bullet first milestone, incremental rolling oracle (test-impact analysis), trustworthy-green (tests authored from the spec + mutation-checked + determinism harness), a beauty loop governed by a convergence brake, and journal-based resume. Includes a `vm`-based mock-agent test harness (`skills/forge/test/`) that validates the dispatch sequence without spawning agents (13 tests). Deferred to v2: cross-run experience base, live toggleable variations. Claude-Code-only (needs the `Workflow` tool); Codex routes to `00-build-app`. Design spec: `docs/superpowers/specs/2026-05-29-forge-app-builder-design.md`; plan: `docs/superpowers/plans/2026-05-29-forge-app-builder-workflow.md`.
+
 ## [0.2.0] — 2026-05-29
 
 ### Added
