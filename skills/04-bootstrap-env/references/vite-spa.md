@@ -59,6 +59,13 @@ cat > pnpm-workspace.yaml <<'EOF'
 packages:
   - "apps/*"
 EOF
+
+# Initialize git at the MONOREPO ROOT *before* scaffolding apps/web (Step 3) — so the
+# git root stays at the repo root (not apps/web), which `git worktree` (parallel task
+# execution) and `gh repo create --source=.` both require.
+git init -q
+printf 'node_modules\ndist\n.env\n.env.local\n.env.*.local\n.vercel\n' > .gitignore
+git add -A && git commit -q -m "chore: monorepo skeleton"
 ```
 
 ### Step 3 — Scaffold Vite app
@@ -133,12 +140,13 @@ Skip if `gh auth status` not authenticated. In autonomous mode, skip silently an
 
 ### Step 7 — Vercel project (remote, optional)
 
-Vite is a first-class Vercel framework preset — no `vercel.json` required for vanilla deploys.
+Vite is a first-class Vercel framework preset — no `vercel.json` required for vanilla deploys. Run AFTER Step 6 so the GitHub repo's `origin` remote exists for `vercel git connect`.
 
 ```bash
 npx vercel login
 cd apps/web
 npx vercel link                                       # framework auto-detected as Vite
+npx vercel git connect                                # connect the repo → push auto-deploys (prod on main, preview on branches)
 npx vercel env add VITE_APP_NAME production preview
 npx vercel env add VITE_APP_URL production preview
 # Add other VITE_* keys as needed
@@ -149,7 +157,7 @@ Alternative static hosts (use whichever the user prefers):
 - **Netlify:** `npx netlify-cli init` → build command `pnpm build`, publish dir `apps/web/dist`.
 - **Cloudflare Pages:** `npx wrangler pages project create <project-name>` → connect via dashboard, build dir `apps/web/dist`.
 
-Skip if not logged in. Don't deploy yet — that's `deploy=prod` opt-in.
+Skip if not logged in (or if Step 6 was skipped — no repo to connect). Don't deploy yet — that's `deploy=prod` opt-in.
 
 ### Step 8 — Seed runbook
 

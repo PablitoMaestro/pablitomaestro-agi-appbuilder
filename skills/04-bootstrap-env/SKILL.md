@@ -60,6 +60,14 @@ If any preflight fails, stop and report the missing piece concretely — don't t
 
 Local provisioning must succeed without ANY external credentials. This is the floor — even autonomous mode without creds reaches this state.
 
+**Phase 3.0 — Guarantee a git repo with a born HEAD (universal, all stacks, before scaffolding).** The execution phase that follows env bootstrap (`05-plan-executor` / the build workflows) builds every task in an isolated `git worktree`, and `git worktree add` cannot fork from an unborn HEAD (a repo with zero commits). So initialize git at the **repo root** *before* a framework CLI scaffolds an app — otherwise a tool like `create-next-app` runs its own `git init` inside `apps/web` and the git root ends up in the wrong place (worktrees and `gh repo create --source=.` then misbehave).
+
+```bash
+git rev-parse --git-dir >/dev/null 2>&1 || git init -q     # init at the monorepo/repo root
+# ...after the recipe writes the skeleton + .gitignore:
+git rev-parse HEAD >/dev/null 2>&1 || { git add -A && git commit -q -m "chore: project skeleton"; }
+```
+
 Per the recipe:
 - Spin up local services (`npx supabase start`, `docker compose up -d`, etc.).
 - Generate types from local schema (`pnpm db:types` or equivalent).
@@ -70,11 +78,11 @@ If local provisioning fails, fix at the root cause (missing Docker, wrong port, 
 
 ## Phase 4 — Provision remote (optional)
 
-Remote provisioning needs creds. The recipe lists which creds + how to source them:
+Remote provisioning needs creds. The recipe lists which creds + how to source them. Provision in this order so the pieces connect — **GitHub repo first, then Vercel** (Vercel's git integration reads the repo's `origin` remote):
 
-- **GitHub repo**: requires `gh auth status` to be authenticated. Repo created with `gh repo create`.
+- **GitHub repo (private)**: requires `gh auth status` to be authenticated. Repo created with `gh repo create <name> --private --source=. --push`. Private by default — these are unreleased apps.
 - **Supabase cloud project**: requires `npx supabase login`. Project created with `supabase projects create`.
-- **Vercel project**: requires `npx vercel login`. Project linked with `vercel link`.
+- **Vercel project, connected to the repo**: requires `npx vercel login`. Link with `vercel link`, then `vercel git connect` to wire the GitHub repo to the project so **every push auto-deploys** (prod on `main`, preview on branches). If `gh` was skipped (no repo), `vercel link` alone still works for manual `vercel --prod` deploys — log that auto-deploy is not wired.
 
 For each cred the agent cannot self-source:
 - **Supervised mode**: ask the user with a clear ask — what cred, why, where to get it. Wait for reply.
@@ -156,9 +164,9 @@ Local services:
 - ✅ Next dev server (port 3000)
 
 Remote services:
-- ✅ GitHub repo: <url>
+- ✅ GitHub repo (private): <url>
 - ✅ Supabase cloud project: <project-id> (region: <region>)
-- ⚠️ Vercel project: skipped — VERCEL_TOKEN not provided
+- ✅ Vercel project: linked + git-connected to <repo> (push to main = prod deploy)
 - ⚠️ Domain: skipped — requires manual DNS
 
 Env files:

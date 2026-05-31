@@ -329,8 +329,10 @@ async function phaseBootstrap() {
   const env = await agent(
     `${COMMON}
 Invoke the autonomous-appbuilder:04-bootstrap-env skill. Pick the per-stack recipe from .ai/techstack.md.
+GIT IS A HARD PRECONDITION for Phase 5: ensure the repo is git-initialized at its ROOT with a born HEAD (≥1 commit) — init the monorepo root BEFORE scaffolding any app so the git root isn't a subdir, and commit the skeleton — because Phase 5 builds each task in an isolated \`git worktree\`, which can't fork from an unborn HEAD.
 Provision local first (always works offline). For remote (Supabase/Vercel/GitHub) use existing CLI auth;
 NEVER invent secrets — mark anything missing as <MISSING> in .env.example and ${MODE === 'autonomous' ? 'proceed localhost-only, logging the gap to ' + DLOG : 'report it'}.
+If \`gh\` is authenticated, create a PRIVATE GitHub repo and push; if \`vercel\` is also authenticated, \`vercel link\` then \`vercel git connect\` so pushes auto-deploy. Degrade gracefully (skip + log) when either CLI is unauthenticated.
 Success = dev server returns 200 on / within 60s after install+typecheck+build. Populate apps/*/.env.local,
 seed docs/runbook.md, fill CLAUDE.md "Local Development". Flip 0.5 to [x]. Commit to main.
 Return {boots_green, dev_url, missing_creds, summary}.`,
@@ -528,7 +530,7 @@ if (entry <= PHASES.EXECUTE) {
   if (!scaffold) {
     phase('Scaffold')
     scaffold = await agent(
-      `${COMMON}\nRead the EXISTING .ai/master-plan.md Waves table + every .ai/master-plan-points/<id>.md card (do NOT regenerate). Return the wave/task graph (id, title, files_predicted, depends_on, touches_ui) for tasks not yet [x].`,
+      `${COMMON}\nRead the EXISTING .ai/master-plan.md Waves table + every .ai/master-plan-points/<id>.md card (do NOT regenerate). Also confirm the repo is git-initialized at its root with a born HEAD (≥1 commit) — if not (rare on resume), \`git init\` + an initial commit before returning, since Phase 5's worktree isolation depends on it. Return the wave/task graph (id, title, files_predicted, depends_on, touches_ui) for tasks not yet [x].`,
       { label: 'read-plan', phase: 'Scaffold', schema: SCAFFOLD_SCHEMA }
     )
   }

@@ -2,6 +2,16 @@
 
 All notable changes to this plugin will be documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning is [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.2] — 2026-05-31
+
+### Fixed
+
+- **Worktree isolation now has a guaranteed git repo to work in.** The build flows (`forge` Build phase, `build-app-workflow` Phase 5, `05-plan-executor`) dispatch every task with `git worktree` isolation, but nothing guaranteed the project was a git repo with a *born HEAD* — `git worktree add` fails against a repo with zero commits ("unborn HEAD"), and a framework CLI like `create-next-app` would silently `git init` *inside* `apps/web` (wrong git root). Added a git guarantee at every layer: the `forge` + `build-app-workflow` SKILL preflights now `git init` + make an initial commit in the main session before launch; the workflow scripts repeat it in the foundation/bootstrap and resume prompts (belt-and-suspenders for direct-`scriptPath` launches); `04-bootstrap-env` gained a universal **Phase 3.0** that initializes git at the repo root *before* scaffolding, and the Next.js + Vite recipes now `git init` + commit the skeleton at the monorepo root so the git root is never a subdir; `00-build-app`'s tool-preflight and `05-plan-executor`'s convention-detection were updated to match (autonomous mode auto-inits — it's non-destructive).
+
+### Changed
+
+- **Vercel deploys now also push to a private GitHub repo and connect it for auto-deploy, when possible.** `forge`'s Deploy phase and `04-bootstrap-env`'s remote provisioning now wire source-control-backed CI deploy: create a **private** GitHub repo (`gh repo create --private`), then `vercel link` + `vercel git connect` so every push auto-deploys (prod on `main`, preview on branches). Provisioning order is GitHub-first so Vercel's git integration can read the repo's `origin` remote. Degrades gracefully — if `gh`/`vercel` auth is absent, it falls back to a direct `vercel --prod` (or local) and logs the unconnected gap instead of blocking the run. Applied across the Next.js, Vite, and Astro recipes.
+
 ## [0.3.1] — 2026-05-29
 
 ### Fixed

@@ -250,6 +250,7 @@ Before dispatching any subagent, do a one-time read pass to brief the cohort acc
 
 - **Package manager**: `pnpm-lock.yaml` (pnpm), `yarn.lock` (yarn), `package-lock.json` (npm), `bun.lockb` (bun), `pyproject.toml` + `uv.lock` (uv), `requirements.txt` (pip), `Cargo.lock` (cargo), `go.mod` (go).
 - **Verification commands**: parse `package.json` scripts for `typecheck`, `lint`, `build`, `test`, `test:e2e`. Note what's available; pass actual script names.
+- **Git repo with a born HEAD**: worktree isolation is the core mechanism here — confirm `git rev-parse --git-dir` and `git rev-parse HEAD` both succeed. `git worktree add` cannot fork from an unborn HEAD (a repo with zero commits). If the repo isn't initialized or has no commits (rare — `04-bootstrap-env` should have handled it), `git init` + write a `.gitignore` + make an initial commit before dispatching any worktree-bound subagent.
 - **Branch policy**: `main` vs `master`; trunk-based vs gitflow. Read repo `git log` briefly. Note which branch PRs target.
 - **Worktree convention**: project's `CLAUDE.md` may dictate (e.g. `../<repo>-<id>`). If silent, default to `../<repo-name>-<task-id>`.
 - **Per-worktree gitignored files**: any `.env.local` / config / SDK token files that don't carry across worktrees. List them so subagents bootstrap correctly.

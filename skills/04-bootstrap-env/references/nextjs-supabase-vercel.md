@@ -73,6 +73,15 @@ packages:
 onlyBuiltDependencies:
   - supabase
 EOF
+
+# Initialize git at the MONOREPO ROOT *before* scaffolding apps/web (Step 3).
+# Why here: create-next-app runs its own `git init` if it finds no parent repo —
+# that would put the git root inside apps/web. Initializing at the root first
+# keeps the git root correct, which is what `git worktree` (parallel task
+# execution) and `gh repo create --source=.` both depend on.
+git init -q
+printf 'node_modules\n.next\ndist\n.env\n.env.local\n.env.*.local\n.vercel\n' > .gitignore
+git add -A && git commit -q -m "chore: monorepo skeleton"
 ```
 
 ### Step 3 — Scaffold Next.js app
@@ -159,10 +168,15 @@ Skip if not logged in. In autonomous mode, log and continue.
 
 ### Step 10 — Vercel project (remote, optional)
 
+Run AFTER Step 8 so the GitHub repo (and its `origin` remote) already exists — `vercel git connect` reads the repo's git remote to wire up auto-deploy.
+
 ```bash
 npx vercel login
 cd apps/web
 npx vercel link
+# Connect the GitHub repo so every push auto-deploys (prod on main, preview on branches).
+# Reads the repo's `origin` remote created by Step 8's `gh repo create`.
+npx vercel git connect
 # Set env vars on Vercel
 npx vercel env add NEXT_PUBLIC_SUPABASE_URL production preview
 npx vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production preview
@@ -171,7 +185,7 @@ npx vercel env add NEXT_PUBLIC_APP_URL production
 cd ../..
 ```
 
-Skip if not logged in. Don't deploy yet — that's `deploy=prod` opt-in.
+Skip if not logged in (or if Step 8 was skipped — no repo to connect). Don't deploy yet — that's `deploy=prod` opt-in. Once connected, `git push` to `main` is the prod deploy path; branches get preview URLs automatically.
 
 ### Step 11 — Seed runbook
 

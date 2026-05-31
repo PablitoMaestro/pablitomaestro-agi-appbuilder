@@ -44,6 +44,7 @@ Astro projects are typically single-package, not monorepos. Default to a flat la
 mkdir -p docs .ai
 git init
 echo "node_modules\ndist\n.astro\n.env\n.env.local\n.env.*.local\n" > .gitignore
+git add -A && git commit -q -m "chore: project skeleton"   # born HEAD → worktree-based execution works
 ```
 
 ### Step 3 — Scaffold Astro
@@ -121,10 +122,13 @@ Skip if `gh auth status` not authenticated. In autonomous mode, log and continue
 
 ### Step 8 — Vercel project (remote, optional)
 
+Run AFTER Step 7 so the GitHub repo's `origin` remote exists for `vercel git connect`.
+
 ```bash
 npx vercel login
 npx vercel link
 # Vercel auto-detects Astro (preset = "astro"); no buildCommand override needed.
+npx vercel git connect          # connect the repo → push auto-deploys (prod on main, preview on branches)
 # Push env vars used at build time:
 npx vercel env add PUBLIC_SITE_URL production preview
 # Add CMS keys here too if wired.

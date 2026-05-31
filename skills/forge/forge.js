@@ -135,7 +135,7 @@ async function foundation() {
   )
   // Architecture + scaffold + tracer bullet (one agent — sequential spine work).
   const f = await agent(
-    p('foundation builder', `Pick the stack/architecture for ${SPEC} (use a known-good web recipe unless the spec is genuinely novel — set arch_novel accordingly). Scaffold the repo, get dev booting green, deploy a hello-world to get a rolling preview URL. Then build the TRACER BULLET: the single north-star flow end-to-end (auth+data+UI+deploy) and push it through the full oracle. Decompose the REMAINING work into units (id, title, files_predicted, depends_on, touches_ui). Use design tokens from ${pick.tokens_path || '.ai/forge/design.md'}. Return the FOUNDATION schema.`),
+    p('foundation builder', `Pick the stack/architecture for ${SPEC} (use a known-good web recipe unless the spec is genuinely novel — set arch_novel accordingly). Scaffold the repo, get dev booting green, deploy a hello-world to get a rolling preview URL. GIT IS A HARD PRECONDITION for the Build phase: ensure the repo is git-initialized at its ROOT with a green \`main\` and at least one commit (run \`git init\` + an initial commit if needed; if a framework CLI like create-next-app would init git inside a subdir, init the monorepo root FIRST so the git root is the repo root) — the Build phase builds each unit in an isolated \`git worktree\`, which can't be created from an unborn HEAD. Then build the TRACER BULLET: the single north-star flow end-to-end (auth+data+UI+deploy) and push it through the full oracle. Decompose the REMAINING work into units (id, title, files_predicted, depends_on, touches_ui). Use design tokens from ${pick.tokens_path || '.ai/forge/design.md'}. Return the FOUNDATION schema.`),
     { label: 'foundation', phase: 'Foundation', schema: SCHEMAS.FOUNDATION }
   )
   if (f.preview_url) log(`▸ tracer live: ${f.preview_url}`)
@@ -217,8 +217,13 @@ async function harden() {
 
 async function deployPhase() {
   phase('Deploy')
+  const prodSteps = `Deploy to the real host using the provided creds. Wire source-control-backed CI deploy FIRST so the host builds from git (not a one-off upload):
+1. Ensure a PRIVATE GitHub repo exists for this project and main is pushed. If there's no remote and \`gh auth status\` is authenticated: \`gh repo create <name> --private --source=. --push\`. If it already exists, just \`git push\`.
+2. Link + connect Vercel so every push auto-deploys (prod on main, preview on branches): \`vercel link\` then \`vercel git connect\`. Set required env vars with \`vercel env add\` (NEVER invent secrets — surface any missing as a failure).
+3. Trigger/confirm the production deploy (\`vercel --prod\`, or let the git push deploy) and capture the live URL.
+If \`gh\` or \`vercel\` auth is absent, degrade gracefully: do a direct \`vercel --prod\` if possible, else fall back to local, and record the unconnected gap in failures (do NOT block the run).`
   return agent(
-    p('deployer + prod verifier', `${DEPLOY === 'prod' ? 'Deploy to the real host using the provided creds.' : 'No creds → skip remote deploy; record a screencast walkthrough of every verified flow instead.'} Then RE-RUN the full 7-layer oracle against the ${DEPLOY === 'prod' ? 'deployed URL' : 'local production build'} to catch SSR/edge/env-only breakage. Return DEPLOY schema.`),
+    p('deployer + prod verifier', `${DEPLOY === 'prod' ? prodSteps : 'No creds → skip remote deploy; record a screencast walkthrough of every verified flow instead.'} Then RE-RUN the full 7-layer oracle against the ${DEPLOY === 'prod' ? 'deployed URL' : 'local production build'} to catch SSR/edge/env-only breakage. Return DEPLOY schema (url = the live deployed URL).`),
     { label: 'deploy', phase: 'Deploy', schema: SCHEMAS.DEPLOY }
   )
 }
@@ -249,7 +254,7 @@ const greenFlows = []
 if (atOrAfter(entry, 'build')) {
   if (!foundationResult) {
     foundationResult = await agent(
-      p('plan reader', `Read the existing Forge plan + green-lock index (do NOT regenerate); return the FOUNDATION schema for units not yet green.`),
+      p('plan reader', `Read the existing Forge plan + green-lock index (do NOT regenerate); return the FOUNDATION schema for units not yet green. First confirm the repo is git-initialized at its root with a born HEAD (≥1 commit) — if not (rare on resume), \`git init\` + an initial commit before returning, since the Build phase's worktree isolation depends on it.`),
       { label: 'foundation', phase: 'Foundation', schema: SCHEMAS.FOUNDATION }
     )
   }

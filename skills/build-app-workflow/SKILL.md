@@ -55,6 +55,18 @@ git --version    #       — blocker
 gh --version && gh auth status   # warn now; Phase 4 re-checks
 ```
 
+**Guarantee a git repo with a born HEAD** — Phase 5 builds every task in an isolated `git worktree`,
+and `git worktree add` fails against a repo with no commits ("unborn HEAD"). Do it now, in the main
+session, before the detached workflow launches:
+
+```bash
+git rev-parse --git-dir >/dev/null 2>&1 || { git init -q && echo "✅ git initialized"; }
+git rev-parse HEAD >/dev/null 2>&1 || {
+  [ -f .gitignore ] || printf 'node_modules\n.env\n.env.local\n.env.*.local\n.vercel\n' > .gitignore
+  git add -A && git commit -q -m "chore: build-app bootstrap" && echo "✅ initial commit (HEAD born → worktrees work)"
+}
+```
+
 Also confirm a **browser-driving MCP** is connected (e.g. `chrome-devtools-mcp` or similar) — Phase 7
 smoke needs it. Print a one-line readiness report. If any hard blocker is missing, stop and tell the
 user how to install it; do not launch.

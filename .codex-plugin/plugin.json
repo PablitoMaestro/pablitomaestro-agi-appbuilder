@@ -1,7 +1,7 @@
 {
   "name": "autonomous-appbuilder",
   "description": "Take any web idea or partially-completed repo through PRD → design exploration → scaffold → env bootstrap → autonomous execution → optional review → smoke test, until a production-ready app runs locally. Composable skills with strict contracts (worktrees, PR-merge-to-main, 3-tier tests, simplify pass), plus two deterministic Workflow variants: `build-app-workflow` (the pipeline as code) and `forge` (walk-away builder with a continuous closed verification loop). Cross-tool: works in Codex and Claude Code.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": {
     "name": "PablitoMaestro"
   },

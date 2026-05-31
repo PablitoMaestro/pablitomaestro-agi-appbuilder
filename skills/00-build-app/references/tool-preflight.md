@@ -17,7 +17,7 @@ The orchestrator's Step 0.5. Runs before Phase 1 so the agent fails fast on miss
 | `git --version` | shell | yes | Hard block — install git |
 | `gh --version` + `gh auth status` | shell | warn | Warn now; Phase 4 re-prompts if still unauth'd |
 | A browser-driving MCP available (`chrome-devtools-mcp` or similar — used by Phase 7 to launch the app, capture console + network + take screenshots) | check the runtime's MCP server list | yes | Hard block — Phase 7 smoke depends on it; user installs via the runtime's MCP-add command |
-| Working dir is a git repo (or empty) | `git rev-parse --git-dir` | warn | If non-git non-empty repo: warn + ask whether to `git init` |
+| Working dir is a git repo with a born HEAD | `git rev-parse --git-dir` + `git rev-parse HEAD` | yes (worktrees) | Phase 5 builds each task in a `git worktree`, which can't fork from an unborn HEAD. If not a repo: `git init`. If a repo with zero commits: write a `.gitignore` and make an initial commit. **Autonomous mode auto-inits** (log it); supervised mode does it after a one-line heads-up (no need to block on a reply — it's non-destructive). |
 
 ## Stack-specific checks (deferred to Phase 4's preflight)
 
@@ -54,7 +54,7 @@ Print one structured block. Color codes are optional but help skim:
 ✅ git 2.45.1
 ✅ chrome-devtools-mcp (browser MCP — or similar)
 ⚠️  gh — not authenticated (`gh auth login` deferrable to Phase 4)
-✅ working dir is a git repo (clean tree)
+✅ git repo with born HEAD (worktree-ready) — or "git initialized + initial commit made"
 
 Status: ready (1 warning, 0 blockers)
 ```
